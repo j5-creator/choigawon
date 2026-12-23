@@ -10,7 +10,8 @@ test("health route reports service status", async () => {
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "choigawon-api",
-    version: 6,
+    version: 7,
+    providerConfigured: false,
   });
 });
 
@@ -216,4 +217,17 @@ test("global limiter allows at most ten searches in a rolling hour", async () =>
   const body = await blocked.json();
   assert.equal(body.allowed, false);
   assert.ok(body.retryAfterSeconds > 0);
+});
+
+
+test("health reports configured provider credentials without exposing their values", async () => {
+  const response = await worker.fetch(
+    new Request("https://api.example/health"),
+    { COUPANG_ACCESS_KEY: "secret-access", COUPANG_SECRET_KEY: "secret-value" },
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.providerConfigured, true);
+  assert.equal(JSON.stringify(body).includes("secret-access"), false);
+  assert.equal(JSON.stringify(body).includes("secret-value"), false);
 });
