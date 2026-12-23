@@ -106,7 +106,19 @@ function normalizeCoupangProduct(item) {
     isAffiliateLink: false,
     source: "쿠팡 파트너스 API",
     updatedAt: new Date().toISOString(),
-    imageUrl: typeof item.productImage === "string" ? item.productImage : null,
+    imageUrl: (() => {
+      if (typeof item.productImage !== "string") return null;
+      try {
+        const image = new URL(item.productImage);
+        return image.protocol === "https:" &&
+          (image.hostname === "coupangcdn.com" ||
+            image.hostname.endsWith(".coupangcdn.com"))
+          ? image.toString()
+          : null;
+      } catch {
+        return null;
+      }
+    })(),
     isRocket: item.isRocket === true,
   };
 }
