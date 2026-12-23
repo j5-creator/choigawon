@@ -43,7 +43,7 @@ class PriceOffer {
     if (affiliateValue != null) {
       affiliateUrl = Uri.parse(affiliateValue);
       if (affiliateUrl.scheme != 'https' ||
-          !affiliateUrl.host.toLowerCase().endsWith('link.coupang.com')) {
+          affiliateUrl.host.toLowerCase() != 'link.coupang.com') {
         throw const FormatException('제휴 링크 주소가 올바르지 않습니다.');
       }
     }
