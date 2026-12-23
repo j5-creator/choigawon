@@ -12,6 +12,8 @@ class PriceOffer {
     required this.totalPrice,
     required this.merchant,
     required this.productUrl,
+    required this.affiliateUrl,
+    required this.isAffiliateLink,
     required this.source,
     required this.updatedAt,
     required this.shippingKnown,
@@ -25,6 +27,8 @@ class PriceOffer {
   final int? totalPrice;
   final String merchant;
   final Uri productUrl;
+  final Uri? affiliateUrl;
+  final bool isAffiliateLink;
   final String source;
   final DateTime updatedAt;
   final bool shippingKnown;
@@ -33,6 +37,19 @@ class PriceOffer {
     final productUrl = Uri.parse(json['productUrl'] as String);
     if (productUrl.scheme != 'https') {
       throw const FormatException('상품 링크는 HTTPS여야 합니다.');
+    }
+    final affiliateValue = json['affiliateUrl'] as String?;
+    Uri? affiliateUrl;
+    if (affiliateValue != null) {
+      affiliateUrl = Uri.parse(affiliateValue);
+      if (affiliateUrl.scheme != 'https' ||
+          !affiliateUrl.host.toLowerCase().endsWith('link.coupang.com')) {
+        throw const FormatException('제휴 링크 주소가 올바르지 않습니다.');
+      }
+    }
+    final isAffiliateLink = json['isAffiliateLink'] == true;
+    if (isAffiliateLink != (affiliateUrl != null)) {
+      throw const FormatException('제휴 링크 상태가 올바르지 않습니다.');
     }
     final price = json['price'] as int;
     final shipping = json['shipping'] as int?;
@@ -53,6 +70,8 @@ class PriceOffer {
       totalPrice: total,
       merchant: (json['merchant'] as String?) ?? '',
       productUrl: productUrl,
+      affiliateUrl: affiliateUrl,
+      isAffiliateLink: isAffiliateLink,
       source: (json['source'] as String?) ?? '',
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       shippingKnown: shippingKnown,
