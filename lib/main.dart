@@ -165,6 +165,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
         ),
       );
     } finally {
+      // Keep the controller alive while the dialog's reverse transition
+      // finishes, because its TextField remains mounted during the animation.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
       controller.dispose();
     }
   }
