@@ -63,7 +63,8 @@ class PriceOffer {
     if (affiliateValue != null) {
       affiliateUrl = Uri.parse(affiliateValue);
       if (affiliateUrl.scheme != 'https' ||
-          affiliateUrl.host.toLowerCase() != 'link.coupang.com') {
+          !const {'link.coupang.com', 'link.adpick.co.kr'}
+              .contains(affiliateUrl.host.toLowerCase())) {
         throw const FormatException('제휴 링크 주소가 올바르지 않습니다.');
       }
     }
@@ -71,10 +72,7 @@ class PriceOffer {
     Uri? imageUrl;
     if (imageValue != null) {
       final candidate = Uri.tryParse(imageValue);
-      if (candidate != null &&
-          candidate.scheme == 'https' &&
-          (candidate.host == 'coupangcdn.com' ||
-              candidate.host.endsWith('.coupangcdn.com'))) {
+      if (candidate != null && candidate.scheme == 'https') {
         imageUrl = candidate;
       }
     }
@@ -177,7 +175,7 @@ class PriceApi {
     }
     if (body['providerConfigured'] != true) {
       throw const PriceSearchException(
-        '서버 연결은 됐지만 쿠팡 파트너스 인증정보가 등록되지 않았습니다.',
+        '서버 연결은 됐지만 상품검색 제휴 데이터 제공처가 등록되지 않았습니다.',
       );
     }
   }
