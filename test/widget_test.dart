@@ -17,7 +17,7 @@ void main() {
     expect(find.text('최저가ON'), findsOneWidget);
     expect(find.text('가격과 제휴 구매 링크를 확인하세요.'), findsOneWidget);
     expect(find.text('상품명 또는 정확한 모델명 검색'), findsOneWidget);
-    expect(find.text('이 앱은 쿠팡 파트너스 활동을 통해 일정액의 수수료를 제공받을 수 있습니다.'), findsOneWidget);
+    expect(find.text('이 앱은 제휴 쇼핑몰 링크를 통한 구매 시 일정액의 수수료를 제공받을 수 있습니다.'), findsOneWidget);
   });
 
   testWidgets('최근 검색어를 저장하고 다시 선택할 수 있다', (tester) async {
