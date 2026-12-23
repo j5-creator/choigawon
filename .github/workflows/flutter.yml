@@ -10,7 +10,7 @@ on:
       - main
 
 concurrency:
-  group: choigawon-${{ github.workflow }}-${{ github.ref }}
+  group: choigawon-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   # Do not cancel a long Android release build whenever a new commit lands.
   cancel-in-progress: false
 
