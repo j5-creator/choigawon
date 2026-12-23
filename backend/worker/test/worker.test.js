@@ -10,7 +10,7 @@ test("health route reports service status", async () => {
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "choigawon-api",
-    version: 3,
+    version: 4,
   });
 });
 
