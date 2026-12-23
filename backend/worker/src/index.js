@@ -212,6 +212,8 @@ function parseAdpickPrice(value) {
 function normalizeAdpickProduct(item, index) {
   if (!item || typeof item.title !== "string" || !item.title.trim() ||
       typeof item.commissionlink !== "string") return null;
+  const price = parseAdpickPrice(item.price);
+  if (price === null) return null;
   let affiliateUrl;
   try {
     affiliateUrl = new URL(item.commissionlink);
@@ -231,7 +233,7 @@ function normalizeAdpickProduct(item, index) {
     id: `adpick:${String(item.cp_code || "mall")}:${index}:${affiliateUrl.pathname}`,
     title: item.title.trim(),
     model: "",
-    price: parseAdpickPrice(item.price) ?? 0,
+    price,
     // Adpick search does not provide delivery fees, so never invent a total.
     shipping: null,
     totalPrice: null,
@@ -392,3 +394,6 @@ export default {
     }
   },
 };
+
+
+export { normalizeAdpickProduct, parseAdpickPrice };
