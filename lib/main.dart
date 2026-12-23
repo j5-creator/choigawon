@@ -214,6 +214,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       liveLoading = true;
       liveSearchCompleted = false;
       liveError = null;
+      favoritesOnly = false;
       liveOffers = [];
     });
     try {
