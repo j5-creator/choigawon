@@ -200,6 +200,84 @@ async function createAffiliateLinks(items, env) {
   });
 }
 
+function parseAdpickPrice(value) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  if (typeof value !== "string") return null;
+  const digits = value.replace(/[^0-9]/g, "");
+  if (!digits) return null;
+  const amount = Number(digits);
+  return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
+}
+
+function normalizeAdpickProduct(item, index) {
+  if (!item || typeof item.title !== "string" || !item.title.trim() ||
+      typeof item.commissionlink !== "string") return null;
+  let affiliateUrl;
+  try {
+    affiliateUrl = new URL(item.commissionlink);
+    if (affiliateUrl.protocol !== "https:" ||
+        affiliateUrl.hostname.toLowerCase() !== "link.adpick.co.kr") return null;
+  } catch {
+    return null;
+  }
+  let imageUrl = null;
+  if (typeof item.photo === "string") {
+    try {
+      const image = new URL(item.photo);
+      if (image.protocol === "https:") imageUrl = image.toString();
+    } catch {}
+  }
+  return {
+    id: `adpick:${String(item.cp_code || "mall")}:${index}:${affiliateUrl.pathname}`,
+    title: item.title.trim(),
+    model: "",
+    price: parseAdpickPrice(item.price) ?? 0,
+    // Adpick search does not provide delivery fees, so never invent a total.
+    shipping: null,
+    totalPrice: null,
+    shippingKnown: false,
+    priceIsIndicative: true,
+    merchant: typeof item.cp_name === "string" ? item.cp_name : "제휴 쇼핑몰",
+    productUrl: affiliateUrl.toString(),
+    affiliateUrl: affiliateUrl.toString(),
+    isAffiliateLink: true,
+    source: "ADPICK 제휴 상품검색",
+    updatedAt: new Date().toISOString(),
+    imageUrl,
+    isRocket: false,
+  };
+}
+
+async function searchAdpick(query, env) {
+  const endpoint = new URL(`https://biz.adpick.co.kr/api/${encodeURIComponent(env.ADPICK_API_KEY)}/search`);
+  endpoint.searchParams.set("q", query);
+  endpoint.searchParams.set("limit", "20");
+  const response = await fetch(endpoint.toString(), {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) {
+    return json({ error: "provider_error", provider: "adpick", providerStatus: response.status, items: [] }, 502);
+  }
+  let payload;
+  try { payload = await response.json(); } catch {
+    return json({ error: "invalid_provider_response", items: [] }, 502);
+  }
+  if (payload?.success !== true || !Array.isArray(payload?.data)) {
+    return json({ error: "provider_error", provider: "adpick", message: "애드픽 상품검색 응답이 올바르지 않습니다.", items: [] }, 502);
+  }
+  const items = payload.data.map(normalizeAdpickProduct).filter(Boolean);
+  // Adpick's published guide treats prices as indicative, omits shipping/options,
+  // and does not authorize storing or transforming product data. Do not cache,
+  // rank, aggregate, or persist this provider's payload.
+  return json({
+    query, provider: "adpick", count: items.length,
+    priceNotice: "표시 가격은 참고값이며 배송비·옵션·쿠폰이 반영되지 않을 수 있습니다. 구매 페이지에서 최종 금액을 확인하세요.",
+    items,
+  }, 200, { "cache-control": "no-store" });
+}
+
 async function searchCoupang(query, env) {
   const endpoint = new URL(
     "https://api-gateway.coupang.com/v2/providers/affiliate_open_api/apis/openapi/products/search",
@@ -254,7 +332,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ status: "ok", service: "choigawon-api", version: 7, providerConfigured: Boolean(env.COUPANG_ACCESS_KEY && env.COUPANG_SECRET_KEY) });
+      return json({ status: "ok", service: "choigawon-api", version: 8, providerConfigured: Boolean(env.ADPICK_API_KEY || (env.COUPANG_ACCESS_KEY && env.COUPANG_SECRET_KEY)), providers: { adpick: Boolean(env.ADPICK_API_KEY), coupang: Boolean(env.COUPANG_ACCESS_KEY && env.COUPANG_SECRET_KEY) } });
     }
     if (url.pathname !== "/v1/search") return json({ error: "not_found" }, 404);
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
@@ -264,12 +342,27 @@ export default {
       return json({ error: "invalid_query", message: "검색어는 2~100자여야 합니다." }, 400);
     }
 
-    if (!env.COUPANG_ACCESS_KEY || !env.COUPANG_SECRET_KEY) {
+    if (!env.ADPICK_API_KEY && (!env.COUPANG_ACCESS_KEY || !env.COUPANG_SECRET_KEY)) {
       return json({
         error: "provider_not_configured",
-        message: "쿠팡 파트너스 API 인증정보가 아직 연결되지 않았습니다.",
+        message: "상품검색 제휴 데이터 제공처가 아직 연결되지 않았습니다.",
         items: [],
       }, 503);
+    }
+
+    // ADPICK search responses include mall-specific commission links. Its terms
+    // do not permit caching or transformation of the product feed, so this path
+    // is deliberately live and uncached. Coupang remains a separate fallback.
+    if (env.ADPICK_API_KEY) {
+      try {
+        const quota = await consumeQuota(env, "search", 10);
+        if (!quota.allowed) {
+          return json({ error: "search_quota_reached", message: "검색 호출 한도에 도달했습니다.", items: [] }, 429);
+        }
+        return await searchAdpick(query, env);
+      } catch {
+        return json({ error: "provider_unavailable", provider: "adpick", items: [] }, 502);
+      }
     }
 
     const cacheKey = new Request(new URL(
