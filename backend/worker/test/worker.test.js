@@ -68,7 +68,7 @@ test("Coupang search maps product data and never invents shipping", async () => 
         rMessage: "success",
         data: { productData: [{
           productId: 12345, productName: "Exact model test product",
-          productPrice: 99000, productImage: "https://image.example/product.jpg",
+          productPrice: 99000, productImage: "https://thumbnail.coupangcdn.com/product.jpg",
           productUrl: "https://www.coupang.com/vp/products/12345", isRocket: true,
         }] },
       }), { status: 200, headers: { "content-type": "application/json" } });
@@ -114,6 +114,7 @@ test("Coupang search maps product data and never invents shipping", async () => 
     const body = await response.json();
     assert.equal(body.items.length, 1);
     assert.equal(body.items[0].price, 99000);
+    assert.equal(body.items[0].imageUrl, "https://thumbnail.coupangcdn.com/product.jpg");
     assert.equal(body.items[0].shippingKnown, false);
     assert.equal(body.items[0].shipping, null);
     assert.equal(body.items[0].totalPrice, null);
