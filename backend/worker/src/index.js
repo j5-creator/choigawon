@@ -19,8 +19,10 @@ export class CoupangSearchLimiter {
     const url = new URL(request.url);
     const bucket = url.searchParams.get("bucket") || "search";
     const limit = Number(url.searchParams.get("limit") || 10);
-    if (!["search", "deeplink"].includes(bucket) ||
-        !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    const windowMs = Number(url.searchParams.get("windowMs") || HOUR_MS);
+    if (!["search", "deeplink", "adpick-search"].includes(bucket) ||
+        !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+        ![60 * 1000, HOUR_MS].includes(windowMs)) {
       return json({ allowed: false, error: "invalid_limiter_request" }, 400);
     }
 
@@ -30,13 +32,13 @@ export class CoupangSearchLimiter {
     await this.state.storage.transaction(async (txn) => {
       const previous = (await txn.get(key)) || [];
       const recent = previous.filter((stamp) =>
-        Number.isFinite(stamp) && now - stamp < HOUR_MS
+        Number.isFinite(stamp) && now - stamp < windowMs
       );
       if (recent.length >= limit) {
         result = {
           allowed: false,
           retryAfterSeconds: Math.max(
-            1, Math.ceil((recent[0] + HOUR_MS - now) / 1000),
+            1, Math.ceil((recent[0] + windowMs - now) / 1000),
           ),
         };
         await txn.put(key, recent);
@@ -127,12 +129,12 @@ function normalizeCoupangProduct(item) {
   };
 }
 
-async function consumeQuota(env, bucket, limit) {
+async function consumeQuota(env, bucket, limit, windowMs = HOUR_MS) {
   if (!env.COUPANG_LIMITER) return { allowed: false, error: "limiter_missing" };
   const id = env.COUPANG_LIMITER.idFromName("global-coupang-partners");
   const stub = env.COUPANG_LIMITER.get(id);
   const response = await stub.fetch(
-    `https://limiter.internal/consume?bucket=${bucket}&limit=${limit}`,
+    `https://limiter.internal/consume?bucket=${bucket}&limit=${limit}&windowMs=${windowMs}`,
   );
   const data = await response.json();
   return response.ok ? data : { allowed: false, ...data };
@@ -357,9 +359,9 @@ export default {
     // is deliberately live and uncached. Coupang remains a separate fallback.
     if (env.ADPICK_API_KEY) {
       try {
-        const quota = await consumeQuota(env, "search", 10);
+        const quota = await consumeQuota(env, "adpick-search", 10, 60 * 1000);
         if (!quota.allowed) {
-          return json({ error: "search_quota_reached", message: "검색 호출 한도에 도달했습니다.", items: [] }, 429);
+          return json({ error: "search_quota_reached", message: "애드픽 검색 API의 분당 호출 한도에 도달했습니다.", items: [] }, 429);
         }
         return await searchAdpick(query, env);
       } catch {
