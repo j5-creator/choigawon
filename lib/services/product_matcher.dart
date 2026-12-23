@@ -1,7 +1,7 @@
 import 'price_api.dart';
 
 /// Conservative cross-merchant product matching.
-/// Offers are merged only when a model identifier and option fingerprint agree.
+/// A model identifier is mandatory; known option differences split groups.
 class ProductIdentity {
   const ProductIdentity({
     required this.modelKey,
@@ -51,8 +51,10 @@ class ProductMatcher {
         : _extractModel(offer.title);
     if (model.isEmpty) return null;
 
-    final options = _optionFingerprint(offer.title);
-    return ProductIdentity(modelKey: model, optionKey: options);
+    return ProductIdentity(
+      modelKey: model,
+      optionKey: _optionFingerprint(offer.title, model),
+    );
   }
 
   List<MatchedPriceGroup> groupExactMatches(List<PriceOffer> offers) {
@@ -83,138 +85,23 @@ class ProductMatcher {
     return groups;
   }
 
-  String _normalizeModel(String value) {
-    return value.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-  }
+  String _normalizeModel(String value) =>
+      value.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
 
   String _extractModel(String title) {
-    final matches = _modelToken.allMatches(title.toUpperCase());
-    // Require a distinctive alphanumeric model token, not a size or year.
-    for (final match in matches) {
+    for (final match in _modelToken.allMatches(title.toUpperCase())) {
       final token = match.group(0)!;
-      final hasLetter = RegExp(r'[A-Z]').hasMatch(token);
-      final hasDigit = RegExp(r'[0-9]').hasMatch(token);
-      final isCapacity = RegExp(r'^\\d+(?:\\.\\d+)?(?:TB|GB)
-    }
-    return '';
-  }
-
-  String _optionFingerprint(String title) {
-    final normalized = title.toLowerCase().replaceAll(
-          RegExp(r'[^a-z0-9가-힣]'),
-          '',
-        );
-    final options = <String>[];
-
-    final capacity = RegExp(
-      r'(\d+(?:\.\d+)?)\s*(tb|gb|기가|테라)',
-      caseSensitive: false,
-    ).firstMatch(title);
-    if (capacity != null) {
-      options.add('capacity:${capacity.group(1)}${capacity.group(2)!.toLowerCase()}');
-    }
-
-    final colors = <String, List<String>>{
-      'black': ['black', '블랙', '검정', '미드나이트'],
-      'white': ['white', '화이트', '흰색', '스타라이트'],
-      'silver': ['silver', '실버', '은색'],
-      'gray': ['gray', 'grey', '그레이', '회색', '티타늄'],
-      'blue': ['blue', '블루', '파랑'],
-      'pink': ['pink', '핑크', '분홍'],
-      'purple': ['purple', '퍼플', '보라'],
-      'green': ['green', '그린', '초록'],
-    };
-    for (final entry in colors.entries) {
-      if (entry.value.any(normalized.contains)) {
-        options.add('color:${entry.key}');
-        break;
-      }
-    }
-
-    final size = RegExp(r'\b(\d{2,3})\s*(mm|인치|inch)\b',
-            caseSensitive: false)
-        .firstMatch(title);
-    if (size != null) {
-      options.add('size:${size.group(1)}');
-    }
-
-    // Only normalized, explicitly recognized variants are compared.\n    return options.join('|');
-  }
-}
-).hasMatch(token);
-      final isYear = RegExp(r'^(?:19|20)\\d{2}
-    }
-    return '';
-  }
-
-  String _optionFingerprint(String title) {
-    final normalized = title.toLowerCase().replaceAll(
-          RegExp(r'[^a-z0-9가-힣]'),
-          '',
-        );
-    final options = <String>[];
-
-    final capacity = RegExp(
-      r'(\d+(?:\.\d+)?)\s*(tb|gb|기가|테라)',
-      caseSensitive: false,
-    ).firstMatch(title);
-    if (capacity != null) {
-      options.add('capacity:${capacity.group(1)}${capacity.group(2)!.toLowerCase()}');
-    }
-
-    final colors = <String, List<String>>{
-      'black': ['black', '블랙', '검정', '미드나이트'],
-      'white': ['white', '화이트', '흰색', '스타라이트'],
-      'silver': ['silver', '실버', '은색'],
-      'gray': ['gray', 'grey', '그레이', '회색', '티타늄'],
-      'blue': ['blue', '블루', '파랑'],
-      'pink': ['pink', '핑크', '분홍'],
-      'purple': ['purple', '퍼플', '보라'],
-      'green': ['green', '그린', '초록'],
-    };
-    for (final entry in colors.entries) {
-      if (entry.value.any(normalized.contains)) {
-        options.add('color:${entry.key}');
-        break;
-      }
-    }
-
-    final size = RegExp(r'\b(\d{2,3})\s*(mm|인치|inch)\b',
-            caseSensitive: false)
-        .firstMatch(title);
-    if (size != null) {
-      options.add('size:${size.group(1)}');
-    }
-
-    // Unknown variants must not be silently treated as the same option.
-    final optionText = RegExp(
-      r'(\d+(?:\.\d+)?\s*(?:tb|gb|기가|테라)|black|white|silver|gray|grey|blue|pink|purple|green|블랙|화이트|실버|그레이|블루|핑크|퍼플|그린|검정|흰색|회색|분홍|보라|초록|티타늄|스타라이트|미드나이트|\d{2,3}\s*(?:mm|인치|inch))',
-      caseSensitive: false,
-    );
-    final residual = title.replaceAll(optionText, ' ')
-        .replaceAll(RegExp(r'[^A-Za-z0-9가-힣]'), ' ')
-        .trim()
-        .toLowerCase();
-    // Option-bearing terms not confidently parsed make this identity unique.
-    if (residual.isNotEmpty && options.isEmpty) {
-      options.add('unresolved:$residual');
-    }
-    return options.join('|');
-  }
-}
-).hasMatch(token);
-      if (hasLetter && hasDigit && token.length >= 4 && !isCapacity && !isYear) {
+      final isCapacity =
+          RegExp(r'^\d+(?:\.\d+)?(?:TB|GB)$').hasMatch(token);
+      final isYear = RegExp(r'^(?:19|20)\d{2}$').hasMatch(token);
+      if (token.length >= 4 && !isCapacity && !isYear) {
         return _normalizeModel(token);
       }
     }
     return '';
   }
 
-  String _optionFingerprint(String title) {
-    final normalized = title.toLowerCase().replaceAll(
-          RegExp(r'[^a-z0-9가-힣]'),
-          '',
-        );
+  String _optionFingerprint(String title, String model) {
     final options = <String>[];
 
     final capacity = RegExp(
@@ -222,10 +109,16 @@ class ProductMatcher {
       caseSensitive: false,
     ).firstMatch(title);
     if (capacity != null) {
-      options.add('capacity:${capacity.group(1)}${capacity.group(2)!.toLowerCase()}');
+      options.add(
+        'capacity:${capacity.group(1)}${capacity.group(2)!.toLowerCase()}',
+      );
     }
 
-    final colors = <String, List<String>>{
+    final normalized = title.toLowerCase().replaceAll(
+          RegExp(r'[^a-z0-9가-힣]'),
+          '',
+        );
+    const colors = <String, List<String>>{
       'black': ['black', '블랙', '검정', '미드나이트'],
       'white': ['white', '화이트', '흰색', '스타라이트'],
       'silver': ['silver', '실버', '은색'],
@@ -242,26 +135,25 @@ class ProductMatcher {
       }
     }
 
-    final size = RegExp(r'\b(\d{2,3})\s*(mm|인치|inch)\b',
-            caseSensitive: false)
-        .firstMatch(title);
+    final size = RegExp(
+      r'(\d{2,3})\s*(mm|인치|inch)',
+      caseSensitive: false,
+    ).firstMatch(title);
     if (size != null) {
       options.add('size:${size.group(1)}');
     }
 
-    // Unknown variants must not be silently treated as the same option.
-    final optionText = RegExp(
-      r'(\d+(?:\.\d+)?\s*(?:tb|gb|기가|테라)|black|white|silver|gray|grey|blue|pink|purple|green|블랙|화이트|실버|그레이|블루|핑크|퍼플|그린|검정|흰색|회색|분홍|보라|초록|티타늄|스타라이트|미드나이트|\d{2,3}\s*(?:mm|인치|inch))',
-      caseSensitive: false,
-    );
-    final residual = title.replaceAll(optionText, ' ')
-        .replaceAll(RegExp(r'[^A-Za-z0-9가-힣]'), ' ')
-        .trim()
+    if (options.isNotEmpty) return options.join('|');
+
+    // If no known option is present, require the remaining normalized title
+    // to match exactly rather than merging by model number alone.
+    final withoutModel = title.toUpperCase().replaceAll(
+          RegExp(RegExp.escape(model), caseSensitive: false),
+          ' ',
+        );
+    final titleKey = withoutModel
+        .replaceAll(RegExp(r'[^A-Z0-9가-힣]'), '')
         .toLowerCase();
-    // Option-bearing terms not confidently parsed make this identity unique.
-    if (residual.isNotEmpty && options.isEmpty) {
-      options.add('unresolved:$residual');
-    }
-    return options.join('|');
+    return 'title:$titleKey';
   }
 }
