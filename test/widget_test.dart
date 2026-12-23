@@ -21,10 +21,10 @@ void main() {
     expect(find.text('G마켓'), findsOneWidget);
     expect(find.text('옥션'), findsOneWidget);
     expect(find.text('SSG.COM'), findsOneWidget);
-    final affiliateHeading = find.text('내 쿠팡 제휴 링크');
-    await tester.ensureVisible(affiliateHeading);
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pumpAndSettle();
-    expect(affiliateHeading, findsOneWidget);
+    expect(find.text('내 쿠팡 제휴 링크'), findsOneWidget);
+    expect(find.text('등록한 쿠팡 제휴 링크 열기'), findsOneWidget);
   });
 
   testWidgets('검색어 2자 미만이면 쇼핑몰을 열지 않는다', (tester) async {
