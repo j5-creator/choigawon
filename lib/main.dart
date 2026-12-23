@@ -81,98 +81,119 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) {
-        var checkingHealth = false;
-        String? healthMessage;
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('가격 조회 서버 설정'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'HTTPS Worker 주소',
-                  hintText: 'https://your-worker.workers.dev',
-                  helperText: 'API 주소만 입력하세요. 비밀키는 입력하지 마세요.',
-                ),
+          var checkingHealth = false;
+          String? healthMessage;
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) => AlertDialog(
+              title: const Text('가격 조회 서버 설정'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: controller,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'HTTPS Worker 주소',
+                      hintText: 'https://your-worker.workers.dev',
+                      helperText: 'API 주소만 입력하세요. 비밀키는 입력하지 마세요.',
+                    ),
+                  ),
+                  if (healthMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      healthMessage!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: healthMessage == '최저가ON 서버 연결 정상'
+                            ? Colors.green
+                            : Colors.red,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (healthMessage != null) ...[
-                const SizedBox(height: 8),
-                Text(healthMessage!, style: TextStyle(
-                  fontSize: 12,
-                  color: healthMessage == '최저가ON 서버 연결 정상' ? Colors.green : Colors.red,
-                )),
+              actions: [
+                TextButton.icon(
+                  onPressed: checkingHealth
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            checkingHealth = true;
+                            healthMessage = null;
+                          });
+                          try {
+                            await priceApi.checkHealth(
+                              baseUrl: controller.text.trim(),
+                            );
+                            if (dialogContext.mounted) {
+                              setDialogState(() {
+                                healthMessage = '최저가ON 서버 연결 정상';
+                              });
+                            }
+                          } catch (error) {
+                            if (dialogContext.mounted) {
+                              setDialogState(() {
+                                healthMessage = error.toString();
+                              });
+                            }
+                          } finally {
+                            if (dialogContext.mounted) {
+                              setDialogState(() => checkingHealth = false);
+                            }
+                          }
+                        },
+                  icon: checkingHealth
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.wifi_tethering, size: 18),
+                  label: Text(checkingHealth ? '확인 중...' : '연결 테스트'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('취소'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final value = controller.text.trim();
+                    try {
+                      priceApi.setBaseUrl(value);
+                    } on FormatException catch (error) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error.message)),
+                      );
+                      return;
+                    }
+                    final prefs = await SharedPreferences.getInstance();
+                    if (value.isEmpty) {
+                      await prefs.remove('api_base_url');
+                    } else {
+                      await prefs.setString('api_base_url', value);
+                    }
+                    if (!mounted) return;
+                    setState(() => apiBaseUrl = value);
+                    Navigator.of(dialogContext).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          value.isEmpty
+                              ? '가격 조회 서버 설정을 초기화했습니다.'
+                              : '가격 조회 서버 주소를 저장했습니다.',
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('저장'),
+                ),
               ],
-            ],
-          ),
-          actions: [
-            TextButton.icon(
-              onPressed: checkingHealth ? null : () async {
-                setDialogState(() {
-                  checkingHealth = true;
-                  healthMessage = null;
-                });
-                try {
-                  await priceApi.checkHealth(baseUrl: controller.text.trim());
-                  if (dialogContext.mounted) {
-                    setDialogState(() => healthMessage = '최저가ON 서버 연결 정상');
-                  }
-                } catch (error) {
-                  if (dialogContext.mounted) {
-                    setDialogState(() => healthMessage = error.toString());
-                  }
-                } finally {
-                  if (dialogContext.mounted) {
-                    setDialogState(() => checkingHealth = false);
-                  }
-                }
-              },
-              icon: checkingHealth
-                  ? const SizedBox(width: 14, height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.wifi_tethering, size: 18),
-              label: Text(checkingHealth ? '확인 중...' : '연결 테스트'),
             ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('취소'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final value = controller.text.trim();
-                try {
-                  priceApi.setBaseUrl(value);
-                } on FormatException catch (error) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(error.message)),
-                  );
-                  return;
-                }
-                final prefs = await SharedPreferences.getInstance();
-                if (value.isEmpty) {
-                  await prefs.remove('api_base_url');
-                } else {
-                  await prefs.setString('api_base_url', value);
-                }
-                if (!mounted) return;
-                setState(() => apiBaseUrl = value);
-                Navigator.of(dialogContext).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(value.isEmpty
-                      ? '가격 조회 서버 설정을 초기화했습니다.'
-                      : '가격 조회 서버 주소를 저장했습니다.')),
-                );
-              },
-              child: const Text('저장'),
-            ),
-          ],
-        ),
-        );
-      },
+          );
+        },
+      );
     } finally {
       // Keep the controller alive while the dialog's reverse transition
       // finishes, because its TextField remains mounted during the animation.
