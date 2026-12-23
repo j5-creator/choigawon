@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -70,6 +72,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   final search = TextEditingController();
   final priceApi = PriceApi();
   Set<String> favorites = {};
+  List<PriceOffer> favoriteOffers = [];
   List<String> recentSearches = [];
   bool favoritesOnly = false;
   bool loaded = false;
@@ -89,6 +92,16 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     if (!mounted) return;
     setState(() {
       favorites = (prefs.getStringList('favorite_ids') ?? []).toSet();
+      favoriteOffers = (prefs.getStringList('live_favorite_offers') ?? [])
+          .map((value) {
+            try {
+              return PriceOffer.fromJson(jsonDecode(value) as Map<String, dynamic>);
+            } catch (_) {
+              return null;
+            }
+          })
+          .whereType<PriceOffer>()
+          .toList();
       recentSearches = prefs.getStringList('recent_searches') ?? [];
       loaded = true;
     });
@@ -157,6 +170,22 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     searchLivePrices();
   }
 
+  Future<void> toggleLiveFavorite(PriceOffer offer) async {
+    final next = List<PriceOffer>.from(favoriteOffers);
+    final existing = next.indexWhere((item) => item.id == offer.id);
+    if (existing >= 0) {
+      next.removeAt(existing);
+    } else {
+      next.add(offer);
+    }
+    setState(() => favoriteOffers = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      'live_favorite_offers',
+      next.map((item) => jsonEncode(item.toJson())).toList(),
+    );
+  }
+
   Future<void> toggleFavorite(String id) async {
     final next = Set<String>.from(favorites);
     if (next.contains(id)) {
@@ -201,8 +230,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   @override
   Widget build(BuildContext context) {
     final items = visibleProducts;
-    final matchedLiveGroups = const ProductMatcher().groupExactMatches(liveOffers);
-    final unmatchedLiveCount = liveOffers.length -
+    final offersToShow = favoritesOnly ? favoriteOffers : liveOffers;
+    final matchedLiveGroups = const ProductMatcher().groupExactMatches(offersToShow);
+    final unmatchedLiveCount = offersToShow.length -
         matchedLiveGroups.fold<int>(0, (sum, group) => sum + group.offers.length);
     return Scaffold(
       appBar: AppBar(
@@ -352,24 +382,26 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
               ),
-            if (liveOffers.isNotEmpty)
+            if (offersToShow.isNotEmpty || favoritesOnly)
               Expanded(
                 flex: 2,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   children: [
-                    const Text('쿠팡 파트너스 검색 결과',
-                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text(favoritesOnly ? '저장한 실시간 관심상품' : '쿠팡 파트너스 검색 결과',
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
                     const Text(
                       '모델번호와 옵션이 확인되는 상품만 같은 그룹으로 묶습니다. 배송비 미확인 상품은 최저가 순위에서 제외됩니다.',
                       style: TextStyle(fontSize: 11, color: Colors.black54),
                     ),
                     const SizedBox(height: 8),
                     if (matchedLiveGroups.isEmpty)
-                      const Card(
+                      Card(
                         child: Padding(
                           padding: EdgeInsets.all(14),
-                          child: Text('정확한 모델번호를 확인할 수 있는 상품이 없습니다. 유사 상품을 임의로 묶지 않았습니다.'),
+                          child: Text(favoritesOnly
+                              ? '저장한 실시간 관심상품이 없습니다.'
+                              : '정확한 모델번호를 확인할 수 있는 상품이 없습니다. 유사 상품을 임의로 묶지 않았습니다.'),
                         ),
                       ),
                     ...matchedLiveGroups.map((group) {
@@ -432,9 +464,33 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                   '${offer.isAffiliateLink ? '제휴 추적 링크' : '일반 링크 · 수익 추적 안 됨'}',
                                   style: const TextStyle(fontSize: 10),
                                 ),
-                                trailing: Text(
-                                  won(offer.totalPrice!),
-                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                trailing: SizedBox(
+                                  width: 112,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          won(offer.totalPrice!),
+                                          textAlign: TextAlign.end,
+                                          style: const TextStyle(fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: favoriteOffers.any((item) => item.id == offer.id)
+                                            ? '관심상품 해제' : '관심상품 저장',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => toggleLiveFavorite(offer),
+                                        icon: Icon(
+                                          favoriteOffers.any((item) => item.id == offer.id)
+                                              ? Icons.favorite : Icons.favorite_border,
+                                          color: favoriteOffers.any((item) => item.id == offer.id)
+                                              ? Colors.red : Colors.black45,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 onTap: () async {
                                   final destination = offer.affiliateUrl ?? offer.productUrl;
@@ -487,8 +543,32 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                     '${offer.source} · ${offer.updatedAt.toLocal().toString().substring(0, 16)}',
                                     style: const TextStyle(fontSize: 10),
                                   ),
-                                  trailing: const Text('총액 미확인',
-                                      style: TextStyle(fontSize: 10, color: Colors.orange)),
+                                  trailing: SizedBox(
+                                    width: 104,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Expanded(
+                                          child: Text('총액 미확인',
+                                              textAlign: TextAlign.end,
+                                              style: TextStyle(fontSize: 10, color: Colors.orange)),
+                                        ),
+                                        IconButton(
+                                          tooltip: favoriteOffers.any((item) => item.id == offer.id)
+                                              ? '관심상품 해제' : '관심상품 저장',
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: () => toggleLiveFavorite(offer),
+                                          icon: Icon(
+                                            favoriteOffers.any((item) => item.id == offer.id)
+                                                ? Icons.favorite : Icons.favorite_border,
+                                            color: favoriteOffers.any((item) => item.id == offer.id)
+                                                ? Colors.red : Colors.black45,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                   onTap: () async {
                                     final destination = offer.affiliateUrl ?? offer.productUrl;
                                     await launchUrl(destination,
