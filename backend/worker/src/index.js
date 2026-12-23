@@ -23,7 +23,7 @@ function utcSignedDate(now = new Date()) {
 
 async function coupangAuthorization(method, url, accessKey, secretKey) {
   const signedDate = utcSignedDate();
-  const message = signedDate + method.toUpperCase() + url.pathname + url.search;
+  const message = signedDate + method.toUpperCase() + url.pathname + url.search.slice(1);
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secretKey),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
@@ -31,7 +31,7 @@ async function coupangAuthorization(method, url, accessKey, secretKey) {
   const signature = toHex(await crypto.subtle.sign(
     "HMAC", key, new TextEncoder().encode(message),
   ));
-  return `CEA algorithm=HmacSHA256, access-key=${accessKey}, signed-date=${signedDate}, signature=${signature}`;
+  return `CEA algorithm=HmacSHA256,access-key=${accessKey},signed-date=${signedDate},signature=${signature}`;
 }
 
 function normalizeCoupangProduct(item) {
