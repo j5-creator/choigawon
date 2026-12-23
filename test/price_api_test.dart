@@ -23,6 +23,18 @@ void main() {
         'imageUrl': 'https://thumbnail.coupangcdn.com/test.jpg',
       };
 
+
+  test('관심상품 저장용 직렬화 후 가격 정보가 보존된다', () {
+    final original = PriceOffer.fromJson(offer());
+    final restored = PriceOffer.fromJson(original.toJson());
+    expect(restored.id, original.id);
+    expect(restored.price, original.price);
+    expect(restored.shipping, original.shipping);
+    expect(restored.totalPrice, original.totalPrice);
+    expect(restored.productUrl, original.productUrl);
+    expect(restored.updatedAt, original.updatedAt);
+  });
+
   test('허용된 쿠팡 CDN 이미지 주소를 읽는다', () {
     final item = PriceOffer.fromJson(offer());
     expect(item.imageUrl?.host, 'thumbnail.coupangcdn.com');
