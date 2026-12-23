@@ -23,7 +23,7 @@ npx wrangler secret put COUPANG_SECRET_KEY
 
 ## Limits and status
 - 동일 검색어 결과는 Cloudflare Edge Cache에 1시간 저장합니다.
-- Durable Object는 전체 사용자의 쿠팡 상품 검색 호출을 최근 1시간 기준 10회로 제한합니다. 딥링크 생성 요청은 별도 카운터로 관리하며, 검색과 딥링크의 실제 계정별 한도는 공식 계정 안내를 확인해야 합니다.
+- Durable Object는 전체 사용자의 쿠팡 상품 검색 호출을 최근 1시간 기준 10회, 딥링크 등 기타 API 호출을 별도 카운터로 최근 1시간 기준 100회 제한합니다. 이는 쿠팡 파트너스 공식 가이드의 Search 10회/시간, 그 외 API 100회/시간 기준을 반영한 보수적 전역 제한입니다.
 - 딥링크 생성에 실패하면 일반 상품 URL을 반환하고 앱에서 제휴 추적이 되지 않는 링크임을 표시합니다.
 - Worker 코드는 저장소에 있으며 아직 Cloudflare에 배포되지 않았습니다.
 - 검색 결과의 상품 URL은 별도 딥링크 API 요청을 통해 `link.coupang.com` 추적 URL로 변환합니다. API 응답의 원본 URL 매칭이 확인된 경우에만 제휴 링크로 표시합니다.
