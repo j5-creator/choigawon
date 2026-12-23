@@ -41,6 +41,16 @@ npx wrangler secret put COUPANG_SECRET_KEY
 ## Deploy
 프로젝트 루트가 아닌 `backend/worker` 디렉터리에서 실행합니다.
 
+### GitHub Actions로 배포
+1. GitHub 저장소 Settings → Secrets and variables → Actions에 아래 Repository secrets를 등록합니다.
+   - `CLOUDFLARE_API_TOKEN`: Cloudflare API Token (Account의 Workers Scripts:Edit 권한 포함)
+   - `CLOUDFLARE_ACCOUNT_ID`: Cloudflare 계정 ID
+2. Actions → Deploy Cloudflare Worker → Run workflow를 실행합니다.
+3. 배포가 끝나면 `https://choigawon-api.<your-subdomain>.workers.dev/health`를 열어 `status: ok`를 확인합니다.
+4. Cloudflare Dashboard → Workers & Pages → choigawon-api → Settings → Variables and Secrets에서 `COUPANG_ACCESS_KEY`, `COUPANG_SECRET_KEY`를 Secret으로 등록합니다. 두 값은 GitHub 코드나 앱에 넣지 않습니다.
+
+이 저장소의 수동 배포 workflow는 Worker 테스트를 먼저 실행하고 통과한 경우에만 배포합니다. Cloudflare 계정 ID와 API Token은 저장소 관리자가 GitHub Secrets에 직접 등록해야 하며, 이 저장소에는 인증정보를 커밋하지 않습니다.
+
 ```sh
 npm install
 npx wrangler login
