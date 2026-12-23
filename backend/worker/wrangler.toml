@@ -1,0 +1,7 @@
+name = "choigawon-api"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+
+[vars]
+UPSTREAM_AUTH_HEADER = "Authorization"
+UPSTREAM_AUTH_PREFIX = "Bearer "
