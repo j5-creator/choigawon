@@ -1,6 +1,15 @@
 # 최저가ON 상품 검색 API
 
-Cloudflare Worker 기반의 쿠팡 파트너스 상품 검색 어댑터입니다. 인증정보는 앱에 넣지 않고 Cloudflare Worker secrets에만 저장합니다.
+Cloudflare Worker 기반의 제휴 쇼핑몰 상품 검색 API입니다. 상품 데이터 제공처의 인증정보는 앱에 넣지 않고 Cloudflare Worker secrets에만 저장합니다.
+
+## Multi-mall search (ADPICK)
+- `GET /v1/search?q=상품명` uses ADPICK multi-mall search when `ADPICK_API_KEY` is configured.
+- ADPICK returns mall product titles, indicative prices, images, and commission links in a single search response. The API guide states that price may differ from the actual sale price, shipping/options are not included, and product information may not be stored or transformed. Therefore this integration is live/uncached, keeps provider ordering, does not compute a cross-mall lowest-price ranking, and must not be used for saved product history or favorites unless ADPICK gives written permission.
+- Add `ADPICK_API_KEY` as a Cloudflare Worker secret only after registering the app as a promotional channel and confirming API permission and terms with ADPICK.
+- ADPICK links use `link.adpick.co.kr` and are returned per product. The user's Coupang affiliate URL is not automatically applied to products sold by other malls.
+- The current response does not include verified shipping fees or exact option identifiers. UI must label the price as indicative and ask users to confirm the final amount on the merchant page.
+- The ADPICK API search endpoint is limited to 10 requests/minute; this Worker applies a stricter global quota of 10 searches/hour as a safety cap.
+
 
 ## Routes
 - `GET /health`: 서버 상태와 쿠팡 파트너스 인증정보 등록 여부(`providerConfigured`) 확인. 키 값 자체는 응답에 포함하지 않습니다.
@@ -68,3 +77,10 @@ flutter build apk --release --dart-define=API_BASE_URL=https://YOUR-WORKER.worke
 ```
 
 `YOUR-WORKER`는 실제 배포된 Worker 주소로 바꿉니다. API 키는 앱 빌드 인자에 넣지 않습니다. API 키는 Worker secrets에만 저장하고 채팅이나 Git 저장소에 올리지 마세요.
+
+
+## Configure ADPICK (when account/API access is approved)
+```sh
+npx wrangler secret put ADPICK_API_KEY
+```
+Do not commit the API key or send it in chat. The current workflow deployment must be updated to include this optional secret or it can be added directly in Cloudflare Dashboard → Workers & Pages → choigawon-api → Settings → Variables and Secrets.
