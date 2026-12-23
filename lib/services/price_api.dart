@@ -35,6 +35,23 @@ class PriceOffer {
   final bool shippingKnown;
   final Uri? imageUrl;
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'model': model,
+        'price': price,
+        'shipping': shipping,
+        'totalPrice': totalPrice,
+        'shippingKnown': shippingKnown,
+        'merchant': merchant,
+        'productUrl': productUrl.toString(),
+        'affiliateUrl': affiliateUrl?.toString(),
+        'isAffiliateLink': isAffiliateLink,
+        'source': source,
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+        'imageUrl': imageUrl?.toString(),
+      };
+
   factory PriceOffer.fromJson(Map<String, dynamic> json) {
     final productUrl = Uri.parse(json['productUrl'] as String);
     if (productUrl.scheme != 'https') {
