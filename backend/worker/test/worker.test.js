@@ -176,6 +176,9 @@ test("deeplink quota is checked separately and falls back to the ordinary produc
     assert.equal(body.items[0].isAffiliateLink, false);
     assert.equal(body.items[0].affiliateUrl, null);
     assert.equal(body.items[0].productUrl, "https://www.coupang.com/vp/products/321");
+    assert.equal(body.items[0].shippingKnown, false);
+    assert.equal(body.items[0].shipping, null);
+    assert.equal(body.items[0].totalPrice, null);
   } finally {
     globalThis.fetch = originalFetch;
     if (originalCaches === undefined) delete globalThis.caches;
