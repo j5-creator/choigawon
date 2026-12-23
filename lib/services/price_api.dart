@@ -144,6 +144,39 @@ class PriceApi {
     _baseUrl = normalized;
   }
 
+  Future<void> checkHealth({String? baseUrl}) async {
+    final candidate = (baseUrl ?? _baseUrl).trim();
+    final uri = Uri.tryParse(candidate);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw const FormatException('API 주소는 올바른 HTTPS 주소여야 합니다.');
+    }
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .get(uri.resolve('/health'), headers: {'accept': 'application/json'})
+          .timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      throw const PriceSearchException('서버 연결 확인 시간이 초과됐습니다.');
+    } on http.ClientException {
+      throw const PriceSearchException('서버에 연결할 수 없습니다. 주소와 네트워크를 확인해주세요.');
+    }
+
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw const PriceSearchException('서버 상태 응답을 읽을 수 없습니다.');
+    }
+
+    if (response.statusCode != 200 ||
+        body['status'] != 'ok' ||
+        body['service'] != 'choigawon-api') {
+      throw const PriceSearchException('최저가ON 가격 서버가 정상 응답하지 않습니다.');
+    }
+  }
+
   Future<List<PriceOffer>> search(String query) async {
     if (!isConfigured) {
       throw const PriceSearchException('실제 가격 검색 서버가 아직 연결되지 않았습니다.');
