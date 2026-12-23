@@ -10,8 +10,9 @@ test("health route reports service status", async () => {
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "choigawon-api",
-    version: 7,
+    version: 8,
     providerConfigured: false,
+    providers: { adpick: false, coupang: false },
   });
 });
 
@@ -230,4 +231,62 @@ test("health reports configured provider credentials without exposing their valu
   assert.equal(body.providerConfigured, true);
   assert.equal(JSON.stringify(body).includes("secret-access"), false);
   assert.equal(JSON.stringify(body).includes("secret-value"), false);
+});
+
+
+test("ADPICK search returns mall-specific commission links without shipping or caching", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl;
+  let quotaCalls = 0;
+  globalThis.fetch = async (url) => {
+    requestedUrl = new URL(url);
+    return new Response(JSON.stringify({
+      success: true,
+      data: [{
+        title: "Sample headphones",
+        price: "59,900원",
+        photo: "https://cdn.example.com/headphones.jpg",
+        cp_code: "11ST",
+        cp_name: "11번가",
+        commissionlink: "https://link.adpick.co.kr/track123",
+      }],
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://api.example/v1/search?q=headphones"),
+      {
+        ADPICK_API_KEY: "test-adpick-key",
+        COUPANG_LIMITER: {
+          idFromName: () => "global",
+          get: () => ({
+            fetch: async () => {
+              quotaCalls += 1;
+              return new Response(JSON.stringify({ allowed: true, remaining: 9 }), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+              });
+            },
+          }),
+        },
+      },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(requestedUrl.pathname, "/api/test-adpick-key/search");
+    assert.equal(requestedUrl.searchParams.get("q"), "headphones");
+    assert.equal(requestedUrl.searchParams.get("limit"), "20");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const body = await response.json();
+    assert.equal(body.provider, "adpick");
+    assert.equal(body.items.length, 1);
+    assert.equal(body.items[0].merchant, "11번가");
+    assert.equal(body.items[0].price, 59900);
+    assert.equal(body.items[0].shipping, null);
+    assert.equal(body.items[0].totalPrice, null);
+    assert.equal(body.items[0].affiliateUrl, "https://link.adpick.co.kr/track123");
+    assert.equal(body.items[0].isAffiliateLink, true);
+    assert.equal(quotaCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
