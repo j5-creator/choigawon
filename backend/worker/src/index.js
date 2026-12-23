@@ -254,7 +254,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ status: "ok", service: "choigawon-api", version: 6 });
+      return json({ status: "ok", service: "choigawon-api", version: 7, providerConfigured: Boolean(env.COUPANG_ACCESS_KEY && env.COUPANG_SECRET_KEY) });
     }
     if (url.pathname !== "/v1/search") return json({ error: "not_found" }, 404);
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
