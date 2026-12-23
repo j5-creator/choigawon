@@ -36,6 +36,19 @@ void main() {
     expect(find.text('최근 검색'), findsNothing);
   });
 
+
+  testWidgets('키보드 검색 액션으로 실제 가격 조회를 실행한다', (tester) async {
+    await tester.pumpWidget(const ChoiGaWonApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText), '무선 헤드폰');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.text('실제 가격 검색 서버가 아직 연결되지 않았습니다.'), findsOneWidget);
+    expect(find.text('무선 헤드폰'), findsNWidgets(2));
+  });
+
   testWidgets('상품명 검색으로 결과를 필터링한다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
