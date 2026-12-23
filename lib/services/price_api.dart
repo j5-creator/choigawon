@@ -124,9 +124,24 @@ class PriceApi {
         _baseUrl = (baseUrl ?? const String.fromEnvironment('API_BASE_URL')).trim();
 
   final http.Client _client;
-  final String _baseUrl;
+  String _baseUrl;
 
-  bool get isConfigured => _baseUrl.startsWith('https://');
+  bool get isConfigured {
+    final uri = Uri.tryParse(_baseUrl);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+
+  void setBaseUrl(String value) {
+    final normalized = value.trim();
+    if (normalized.isNotEmpty) {
+      final uri = Uri.tryParse(normalized);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty) {
+        throw const FormatException('API 주소는 올바른 HTTPS 주소여야 합니다.');
+      }
+    }
+    _baseUrl = normalized;
+  }
 
   Future<List<PriceOffer>> search(String query) async {
     if (!isConfigured) {
