@@ -36,6 +36,7 @@ npx wrangler secret put COUPANG_SECRET_KEY
 - The SK Open API 11st product page currently documents category lookup and error codes, not a public multi-merchant product-price search feed; do not treat it as a price-search provider.
 - LinkPrice is a candidate for a later approved feed integration: its official affiliate page describes a Hot Deal API for real-time merchant popular and lowest-priced product data, plus a deep-link API. Actual access, merchant coverage, fields, terms, and eligibility must be confirmed with LinkPrice before implementation.
 - Do not scrape shopping sites or use unofficial endpoints. Add a provider only after its official access terms and response schema are confirmed.
+- 실제 사용 시 쿠팡 파트너스 운영정책에 맞춰 활동 채널을 등록하고, 제휴 활동에 따른 경제적 이해관계 표시 문구를 사용자에게 명확히 노출합니다.
 
 ## Deploy
 Cloudflare 계정에서 이 폴더를 Worker로 배포하고 secrets를 등록한 뒤, Flutter 앱 빌드에 HTTPS API 주소를 전달합니다. API 키를 채팅이나 Git 저장소에 올리지 마세요.
