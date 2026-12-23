@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:choigawon/services/price_api.dart';
 
 void main() {
@@ -36,6 +38,40 @@ void main() {
   });
 
 
+
+  test('최저가ON Worker health 응답을 정상 연결로 판정한다', () async {
+    final api = PriceApi(
+      baseUrl: '',
+      client: MockClient((request) async {
+        expect(request.url.toString(), 'https://api.example.workers.dev/health');
+        return http.Response(
+          '{"status":"ok","service":"choigawon-api","version":6}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    await expectLater(
+      api.checkHealth(baseUrl: 'https://api.example.workers.dev'),
+      completes,
+    );
+    api.close();
+  });
+
+  test('다른 서비스의 health 응답은 정상 연결로 인정하지 않는다', () async {
+    final api = PriceApi(
+      baseUrl: '',
+      client: MockClient((_) async => http.Response(
+        '{"status":"ok","service":"other-api"}',
+        200,
+      )),
+    );
+    await expectLater(
+      api.checkHealth(baseUrl: 'https://api.example.workers.dev'),
+      throwsA(isA<PriceSearchException>()),
+    );
+    api.close();
+  });
 
   test('설정하지 않은 서버 주소에서는 실제 조회를 시도하지 않는다', () async {
     final api = PriceApi(baseUrl: '');
