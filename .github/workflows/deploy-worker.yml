@@ -24,7 +24,9 @@ jobs:
 
       - name: Test Worker
         working-directory: backend/worker
-        run: node --test
+        run: |
+          node --check src/index.js
+          node --test
 
       - name: Validate deployment secrets
         env:
