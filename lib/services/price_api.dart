@@ -175,6 +175,11 @@ class PriceApi {
         body['service'] != 'choigawon-api') {
       throw const PriceSearchException('최저가ON 가격 서버가 정상 응답하지 않습니다.');
     }
+    if (body['providerConfigured'] != true) {
+      throw const PriceSearchException(
+        '서버 연결은 됐지만 쿠팡 파트너스 인증정보가 등록되지 않았습니다.',
+      );
+    }
   }
 
   Future<List<PriceOffer>> search(String query) async {
