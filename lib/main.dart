@@ -231,6 +231,10 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: search,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) {
+                      if (!liveLoading) searchLivePrices();
+                    },
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: '상품명 또는 정확한 모델명 검색',
