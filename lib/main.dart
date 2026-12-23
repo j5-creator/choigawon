@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'services/price_api.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,6 +69,10 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   Set<String> favorites = {};
   bool favoritesOnly = false;
   bool loaded = false;
+  final priceApi = PriceApi();
+  List<PriceOffer> liveOffers = [];
+  String? liveError;
+  bool liveLoading = false;
 
   @override
   void initState() {
@@ -82,6 +87,32 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       favorites = (prefs.getStringList('favorite_ids') ?? []).toSet();
       loaded = true;
     });
+  }
+
+  Future<void> searchLivePrices() async {
+    final query = search.text.trim();
+    if (query.length < 2) {
+      setState(() => liveError = '상품명 또는 모델명을 2자 이상 입력해주세요.');
+      return;
+    }
+    setState(() {
+      liveLoading = true;
+      liveError = null;
+      liveOffers = [];
+    });
+    try {
+      final results = await priceApi.search(query);
+      if (!mounted) return;
+      setState(() => liveOffers = results);
+    } on PriceSearchException catch (e) {
+      if (!mounted) return;
+      setState(() => liveError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => liveError = '가격 조회 중 오류가 발생했습니다.');
+    } finally {
+      if (mounted) setState(() => liveLoading = false);
+    }
   }
 
   Future<void> toggleFavorite(String id) async {
@@ -121,6 +152,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   @override
   void dispose() {
     search.dispose();
+    priceApi.close();
     super.dispose();
   }
 
@@ -200,6 +232,48 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: liveLoading ? null : searchLivePrices,
+                  icon: liveLoading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cloud_download_outlined),
+                  label: Text(liveLoading ? '실제 가격 조회 중...' : '실제 가격 조회'),
+                ),
+              ),
+            ),
+            if (liveError != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Text(liveError!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+              ),
+            if (liveOffers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('실제 제휴 데이터 조회 결과',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    ...liveOffers.map((offer) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${offer.merchant} · ${offer.source} · 갱신 ${offer.updatedAt.toLocal()}'),
+                      trailing: Text('${won(offer.totalPrice)}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    )),
+                  ],
+                ),
+              ),
             const SizedBox(height: 8),
             Expanded(
               child: !loaded
