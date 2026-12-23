@@ -27,40 +27,6 @@ class ChoiGaWonApp extends StatelessWidget {
       );
 }
 
-class Offer {
-  const Offer(this.store, this.price, this.shipping);
-  final String store;
-  final int price;
-  final int shipping;
-  int get total => price + shipping;
-}
-
-class Product {
-  const Product(this.id, this.name, this.model, this.offers);
-  final String id;
-  final String name;
-  final String model;
-  final List<Offer> offers;
-  int get lowest => offers.map((e) => e.total).reduce((a, b) => a < b ? a : b);
-}
-
-// UI 테스트용 데이터. 실제 판매 가격이나 실제 최저가가 아닙니다.
-const products = <Product>[
-  Product('phone-a', '스마트폰 예시 모델 A', 'MODEL-A-256', [
-    Offer('예시 판매처 1', 1090000, 0),
-    Offer('예시 판매처 2', 1060000, 3000),
-    Offer('예시 판매처 3', 1110000, 0),
-  ]),
-  Product('headphone-b', '무선 헤드폰 예시 모델 B', 'MODEL-B', [
-    Offer('예시 판매처 1', 279000, 0),
-    Offer('예시 판매처 2', 269000, 3000),
-  ]),
-  Product('watch-c', '스마트워치 예시 모델 C', 'MODEL-C-44', [
-    Offer('예시 판매처 1', 349000, 2500),
-    Offer('예시 판매처 2', 359000, 0),
-  ]),
-];
-
 class PriceSearchPage extends StatefulWidget {
   const PriceSearchPage({super.key});
 
@@ -71,7 +37,6 @@ class PriceSearchPage extends StatefulWidget {
 class _PriceSearchPageState extends State<PriceSearchPage> {
   final search = TextEditingController();
   final priceApi = PriceApi();
-  Set<String> favorites = {};
   List<PriceOffer> favoriteOffers = [];
   List<String> recentSearches = [];
   bool favoritesOnly = false;
@@ -92,7 +57,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      favorites = (prefs.getStringList('favorite_ids') ?? []).toSet();
       favoriteOffers = (prefs.getStringList('live_favorite_offers') ?? [])
           .map((value) {
             try {
@@ -251,18 +215,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     );
   }
 
-  Future<void> toggleFavorite(String id) async {
-    final next = Set<String>.from(favorites);
-    if (next.contains(id)) {
-      next.remove(id);
-    } else {
-      next.add(id);
-    }
-    setState(() => favorites = next);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('favorite_ids', next.toList());
-  }
-
   String won(int value) {
     final digits = value.toString();
     final buffer = StringBuffer();
@@ -271,18 +223,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       buffer.write(digits[i]);
     }
     return '${buffer.toString()}원';
-  }
-
-  List<Product> get visibleProducts {
-    final q = search.text.trim().toLowerCase();
-    final result = products.where((p) {
-      final match = q.isEmpty ||
-          p.name.toLowerCase().contains(q) ||
-          p.model.toLowerCase().contains(q);
-      return match && (!favoritesOnly || favorites.contains(p.id));
-    }).toList();
-    result.sort((a, b) => a.lowest.compareTo(b.lowest));
-    return result;
   }
 
   @override
@@ -294,7 +234,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = visibleProducts;
     final offersToShow = favoritesOnly ? favoriteOffers : liveOffers;
     final matchedLiveGroups = const ProductMatcher().groupExactMatches(offersToShow);
     final unmatchedLiveCount = offersToShow.length -
@@ -390,26 +329,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                       )).toList(),
                     ),
                   ],
-                ],
-              ),
-            ),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF0FF),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline, color: Color(0xFF2457E6), size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '아래 예시 가격은 화면 테스트용이며 실제 판매 가격이 아닙니다.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -665,99 +584,20 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 ),
               ),
             const SizedBox(height: 8),
-            Expanded(
-              flex: 3,
-              child: !loaded
-                  ? const Center(child: CircularProgressIndicator())
-                  : items.isEmpty
-                      ? const Center(child: Text('검색 결과가 없습니다.'))
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final p = items[index];
-                            final sorted = [...p.offers]
-                              ..sort((a, b) => a.total.compareTo(b.total));
-                            final best = sorted.first;
-                            final favorite = favorites.contains(p.id);
-                            return Card(
-                              color: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: const BorderSide(color: Color(0xFFE8EAF0)),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(p.name,
-                                                  style: const TextStyle(
-                                                      fontWeight: FontWeight.w800,
-                                                      fontSize: 16)),
-                                              const SizedBox(height: 4),
-                                              Text(p.model,
-                                                  style: const TextStyle(
-                                                      color: Colors.black54, fontSize: 12)),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          onPressed: () => toggleFavorite(p.id),
-                                          icon: Icon(
-                                            favorite ? Icons.favorite : Icons.favorite_border,
-                                            color: favorite ? Colors.red : Colors.black45,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const Divider(height: 24),
-                                    const Text('배송비 포함 최저 실구매가 (예시)',
-                                        style: TextStyle(color: Colors.black54, fontSize: 12)),
-                                    const SizedBox(height: 4),
-                                    Text(won(p.lowest),
-                                        style: const TextStyle(
-                                            color: Color(0xFF2457E6),
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w900)),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      '예시 최저가 · ${best.store} · 상품 ${won(best.price)} + 배송 ${won(best.shipping)}',
-                                      style: const TextStyle(fontSize: 11)),
-                                    const SizedBox(height: 12),
-                                    Text('예시 판매처 ${p.offers.length}곳',
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w700, fontSize: 12)),
-                                    const SizedBox(height: 6),
-                                    ...sorted.map((o) => Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 4),
-                                      child: Row(
-                                        children: [
-                                          Expanded(child: Text(o.store,
-                                              style: const TextStyle(fontSize: 12))),
-                                          Text(
-                                            '${won(o.price)} + 배송 ${won(o.shipping)} = ${won(o.total)}',
-                                            style: const TextStyle(
-                                                fontSize: 11, fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      ),
-                                    )),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
+            if (offersToShow.isEmpty && !favoritesOnly)
+              const Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      '상품명이나 모델명을 입력하고 실제 가격을 조회해보세요.\n확인된 실시간 가격만 비교 결과에 표시합니다.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.black54, height: 1.6),
+                    ),
+                  ),
+                ),
+              ),
+
           ],
         ),
       ),
