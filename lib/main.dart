@@ -137,13 +137,13 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   }
 
   Future<void> searchLivePrices() async {
+    if (liveLoading) return;
     final query = search.text.trim();
     if (query.length < 2) {
       setState(() => liveError = '상품명 또는 모델명을 2자 이상 입력해주세요.');
       return;
     }
-    await rememberSearch(query);
-    if (!mounted) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       liveLoading = true;
       liveSearchCompleted = false;
@@ -151,6 +151,8 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       liveOffers = [];
     });
     try {
+      await rememberSearch(query);
+      if (!mounted) return;
       final results = await priceApi.search(query);
       if (!mounted) return;
       setState(() {
@@ -377,7 +379,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   children: [
-                    Text(favoritesOnly ? '저장한 실시간 관심상품' : '쿠팡 파트너스 검색 결과',
+                    Text(favoritesOnly ? '저장한 실시간 관심상품' : '실시간 검색 결과',
                         style: const TextStyle(fontWeight: FontWeight.w800)),
                     const Text(
                       '모델번호와 옵션이 확인되는 상품만 같은 그룹으로 묶습니다. 배송비 미확인 상품은 최저가 순위에서 제외됩니다.',
