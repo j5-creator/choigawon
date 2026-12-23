@@ -69,7 +69,8 @@ test("Coupang search maps product data and never invents shipping", async () => 
         data: { productData: [{
           productId: 12345, productName: "Exact model test product",
           productPrice: 99000, productImage: "https://thumbnail.coupangcdn.com/product.jpg",
-          productUrl: "https://www.coupang.com/vp/products/12345", isRocket: true,
+          productUrl: "https://www.coupang.com/vp/products/12345",
+          isRocket: true, isFreeShipping: true,
         }] },
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
@@ -115,9 +116,9 @@ test("Coupang search maps product data and never invents shipping", async () => 
     assert.equal(body.items.length, 1);
     assert.equal(body.items[0].price, 99000);
     assert.equal(body.items[0].imageUrl, "https://thumbnail.coupangcdn.com/product.jpg");
-    assert.equal(body.items[0].shippingKnown, false);
-    assert.equal(body.items[0].shipping, null);
-    assert.equal(body.items[0].totalPrice, null);
+    assert.equal(body.items[0].shippingKnown, true);
+    assert.equal(body.items[0].shipping, 0);
+    assert.equal(body.items[0].totalPrice, 99000);
     assert.equal(body.items[0].productUrl, "https://www.coupang.com/vp/products/12345");
     assert.equal(body.items[0].affiliateUrl, "https://link.coupang.com/a/test123");
     assert.equal(body.items[0].isAffiliateLink, true);
