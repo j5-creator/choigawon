@@ -73,6 +73,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   bool favoritesOnly = false;
   bool loaded = false;
   bool liveLoading = false;
+  bool liveSearchCompleted = false;
   List<PriceOffer> liveOffers = [];
   String? liveError;
 
@@ -99,19 +100,29 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     }
     setState(() {
       liveLoading = true;
+      liveSearchCompleted = false;
       liveError = null;
       liveOffers = [];
     });
     try {
       final results = await priceApi.search(query);
       if (!mounted) return;
-      setState(() => liveOffers = results);
+      setState(() {
+        liveOffers = results;
+        liveSearchCompleted = true;
+      });
     } on PriceSearchException catch (e) {
       if (!mounted) return;
-      setState(() => liveError = e.message);
+      setState(() {
+        liveError = e.message;
+        liveSearchCompleted = true;
+      });
     } catch (_) {
       if (!mounted) return;
-      setState(() => liveError = '가격 조회 중 오류가 발생했습니다.');
+      setState(() {
+        liveError = '가격 조회 중 오류가 발생했습니다.';
+        liveSearchCompleted = true;
+      });
     } finally {
       if (mounted) setState(() => liveLoading = false);
     }
@@ -203,6 +214,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                 setState(() {
                                   liveOffers = [];
                                   liveError = null;
+                                  liveSearchCompleted = false;
                                 });
                               },
                               icon: const Icon(Icons.close),
@@ -260,6 +272,14 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Text(liveError!,
                     style: const TextStyle(color: Colors.red, fontSize: 12)),
+              ),
+            if (liveSearchCompleted && liveOffers.isEmpty && liveError == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Text(
+                  '검색 결과가 없습니다. 모델명이나 상품명을 바꿔 다시 검색해보세요.',
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                ),
               ),
             if (liveOffers.isNotEmpty)
               Expanded(
