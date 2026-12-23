@@ -111,6 +111,8 @@ void main() {
     );
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
 
     final prefs = await SharedPreferences.getInstance();
     expect(
