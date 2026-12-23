@@ -128,6 +128,59 @@ test("Coupang search maps product data and never invents shipping", async () => 
   }
 });
 
+test("deeplink quota is checked separately and falls back to the ordinary product URL", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  let upstreamCalls = 0;
+  let quotaBuckets = [];
+  globalThis.caches = {
+    default: { match: async () => undefined, put: async () => {} },
+  };
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return new Response(JSON.stringify({
+      rCode: "0",
+      data: { productData: [{
+        productId: 321, productName: "MODEL-Z headphones",
+        productPrice: 50000,
+        productUrl: "https://www.coupang.com/vp/products/321",
+      }] },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://api.example/v1/search?q=MODEL-Z"),
+      {
+        COUPANG_ACCESS_KEY: "test-access",
+        COUPANG_SECRET_KEY: "test-secret",
+        COUPANG_LIMITER: {
+          idFromName: () => "global",
+          get: () => ({
+            fetch: async (url) => {
+              const bucket = new URL(url).searchParams.get("bucket");
+              quotaBuckets.push(bucket);
+              return bucket === "search"
+                ? new Response(JSON.stringify({ allowed: true, remaining: 9 }), { status: 200 })
+                : new Response(JSON.stringify({ allowed: false, retryAfterSeconds: 120 }), { status: 429 });
+            },
+          }),
+        },
+      },
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(quotaBuckets, ["search", "deeplink"]);
+    assert.equal(upstreamCalls, 1);
+    assert.equal(body.items[0].isAffiliateLink, false);
+    assert.equal(body.items[0].affiliateUrl, null);
+    assert.equal(body.items[0].productUrl, "https://www.coupang.com/vp/products/321");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test("global limiter allows at most ten searches in a rolling hour", async () => {
   let stored = [];
   const state = {
