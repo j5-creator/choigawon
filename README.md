@@ -11,7 +11,8 @@
 - 실시간 상품 관심목록은 가격·배송비·상품 링크·갱신 시각을 함께 기기에 저장
 - 최근 검색어 최대 5개 저장, 재검색 및 기록 삭제
 - 키보드 검색 실행 지원
-- GitHub Actions에서 Android 플랫폼 파일을 생성하고 릴리스 APK 빌드 및 artifact 업로드
+- Android applicationId `kr.co.choigawon` 사용
+- GitHub Actions에서 Android 플랫폼 파일을 생성하고 Gradle 캐시를 사용해 릴리스 APK 빌드 및 artifact 업로드
 - 쿠팡 파트너스 API 서버 연동 코드(인증정보 설정 및 배포 전에는 실제 가격 조회 불가)
 - 무료배송이 명시된 상품만 배송비 0원으로 확정, 미확인 배송비 상품은 최저가 순위에서 제외
 
