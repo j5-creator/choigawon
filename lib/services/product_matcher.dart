@@ -138,20 +138,7 @@ class ProductMatcher {
       options.add('size:${size.group(1)}');
     }
 
-    // Unknown variants must not be silently treated as the same option.
-    final optionText = RegExp(
-      r'(\d+(?:\.\d+)?\s*(?:tb|gb|기가|테라)|black|white|silver|gray|grey|blue|pink|purple|green|블랙|화이트|실버|그레이|블루|핑크|퍼플|그린|검정|흰색|회색|분홍|보라|초록|티타늄|스타라이트|미드나이트|\d{2,3}\s*(?:mm|인치|inch))',
-      caseSensitive: false,
-    );
-    final residual = title.replaceAll(optionText, ' ')
-        .replaceAll(RegExp(r'[^A-Za-z0-9가-힣]'), ' ')
-        .trim()
-        .toLowerCase();
-    // Option-bearing terms not confidently parsed make this identity unique.
-    if (residual.isNotEmpty && options.isEmpty) {
-      options.add('unresolved:$residual');
-    }
-    return options.join('|');
+    // Only normalized, explicitly recognized variants are compared.\n    return options.join('|');
   }
 }
 ).hasMatch(token);
