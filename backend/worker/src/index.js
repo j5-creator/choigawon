@@ -21,7 +21,7 @@ function utcSignedDate(now = new Date()) {
   return `${v.year}${v.month}${v.day}T${v.hour}${v.minute}${v.second}Z`;
 }
 
-async function hmacAuthorization(method, url, accessKey, secretKey) {
+async function coupangAuthorization(method, url, accessKey, secretKey) {
   const signedDate = utcSignedDate();
   const message = signedDate + method.toUpperCase() + url.pathname + url.search;
   const key = await crypto.subtle.importKey(
@@ -31,14 +31,14 @@ async function hmacAuthorization(method, url, accessKey, secretKey) {
   const signature = toHex(await crypto.subtle.sign(
     "HMAC", key, new TextEncoder().encode(message),
   ));
-  return `CEA algorithm=HmacSHA256,access-key=${accessKey},signed-date=${signedDate},signature=${signature}`;
+  return `CEA algorithm=HmacSHA256, access-key=${accessKey}, signed-date=${signedDate}, signature=${signature}`;
 }
 
-function normalizeOffer(item) {
-  if (!item || typeof item !== "object") return null;
-  if (item.id === undefined || item.id === null ||
-      typeof item.title !== "string" || !item.title.trim() ||
-      !Number.isSafeInteger(item.price) || item.price < 0 ||
+function normalizeCoupangProduct(item) {
+  if (!item || typeof item !== "object" ||
+      item.productId === undefined || item.productId === null ||
+      typeof item.productName !== "string" || !item.productName.trim() ||
+      !Number.isSafeInteger(item.productPrice) || item.productPrice < 0 ||
       typeof item.productUrl !== "string") return null;
 
   let productUrl;
@@ -49,23 +49,72 @@ function normalizeOffer(item) {
     return null;
   }
 
-  const shippingKnown = item.shippingKnown === true;
-  const shipping = shippingKnown ? item.shipping : null;
-  if (shippingKnown && (!Number.isSafeInteger(shipping) || shipping < 0)) return null;
-
+  // The search response does not establish the final delivery charge.
+  // Never rank a product using a fabricated zero-won shipping cost.
   return {
-    id: String(item.id),
-    title: item.title.trim(),
-    model: typeof item.model === "string" ? item.model : "",
-    price: item.price,
-    shipping,
-    totalPrice: shippingKnown ? item.price + shipping : null,
-    shippingKnown,
-    merchant: typeof item.merchant === "string" ? item.merchant : "",
+    id: String(item.productId),
+    title: item.productName.trim(),
+    model: "",
+    price: item.productPrice,
+    shipping: null,
+    totalPrice: null,
+    shippingKnown: false,
+    merchant: "쿠팡",
     productUrl: productUrl.toString(),
-    source: typeof item.source === "string" ? item.source : "제휴 데이터 제공처",
-    updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
+    source: "쿠팡 파트너스 API",
+    updatedAt: new Date().toISOString(),
+    imageUrl: typeof item.productImage === "string" ? item.productImage : null,
+    isRocket: item.isRocket === true,
   };
+}
+
+async function searchCoupang(query, env) {
+  const endpoint = new URL(
+    "https://api-gateway.coupang.com/v2/providers/affiliate_open_api/apis/openapi/products/search",
+  );
+  endpoint.searchParams.set("keyword", query);
+  endpoint.searchParams.set("limit", "10");
+
+  const response = await fetch(endpoint.toString(), {
+    method: "GET",
+    headers: {
+      Authorization: await coupangAuthorization(
+        "GET", endpoint, env.COUPANG_ACCESS_KEY, env.COUPANG_SECRET_KEY,
+      ),
+      "Content-Type": "application/json;charset=UTF-8",
+      Accept: "application/json",
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!response.ok) {
+    return json({ error: "provider_error", providerStatus: response.status, items: [] }, 502);
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    return json({ error: "invalid_provider_response", items: [] }, 502);
+  }
+
+  if (String(payload?.rCode ?? "0") !== "0") {
+    return json({
+      error: "provider_error",
+      message: typeof payload?.rMessage === "string" ? payload.rMessage : "쿠팡 파트너스 API 오류",
+      items: [],
+    }, 502);
+  }
+
+  const rawItems = payload?.data?.productData;
+  if (!Array.isArray(rawItems)) {
+    return json({ error: "invalid_provider_schema", items: [] }, 502);
+  }
+
+  const items = rawItems.map(normalizeCoupangProduct).filter(Boolean);
+  return json({ query, count: items.length, items }, 200, {
+    "cache-control": "public, max-age=0, s-maxage=3600",
+  });
 }
 
 export default {
@@ -73,7 +122,7 @@ export default {
     const url = new URL(request.url);
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "choigawon-api", version: 3 });
+      return json({ status: "ok", service: "choigawon-api", version: 4 });
     }
     if (url.pathname !== "/v1/search") return json({ error: "not_found" }, 404);
 
@@ -82,22 +131,12 @@ export default {
       return json({ error: "invalid_query", message: "검색어는 2~100자여야 합니다." }, 400);
     }
 
-    // A provider must be explicitly configured. No guessed endpoint or mock prices.
-    if (!env.UPSTREAM_SEARCH_URL || !env.UPSTREAM_ACCESS_KEY || !env.UPSTREAM_SECRET_KEY) {
+    if (!env.COUPANG_ACCESS_KEY || !env.COUPANG_SECRET_KEY) {
       return json({
         error: "provider_not_configured",
-        message: "승인된 상품 데이터 제공처와 서버 인증정보가 아직 연결되지 않았습니다.",
+        message: "쿠팡 파트너스 API 인증정보가 아직 연결되지 않았습니다.",
         items: [],
       }, 503);
-    }
-
-    let upstreamUrl;
-    try {
-      upstreamUrl = new URL(env.UPSTREAM_SEARCH_URL);
-      if (upstreamUrl.protocol !== "https:") throw new Error("HTTPS required");
-      upstreamUrl.searchParams.set(env.UPSTREAM_QUERY_PARAM || "q", query);
-    } catch {
-      return json({ error: "invalid_provider_configuration", items: [] }, 500);
     }
 
     const cacheKey = new Request(new URL(
@@ -107,33 +146,10 @@ export default {
     if (cached) return cached;
 
     try {
-      const headers = { accept: "application/json" };
-      if (env.UPSTREAM_AUTH_MODE === "coupang_hmac") {
-        headers.Authorization = await hmacAuthorization(
-          "GET", upstreamUrl, env.UPSTREAM_ACCESS_KEY, env.UPSTREAM_SECRET_KEY,
-        );
-      } else {
-        headers[env.UPSTREAM_AUTH_HEADER || "Authorization"] =
-          (env.UPSTREAM_AUTH_PREFIX ?? "Bearer ") + env.UPSTREAM_SECRET_KEY;
+      const response = await searchCoupang(query, env);
+      if (response.status === 200) {
+        await caches.default.put(cacheKey, response.clone());
       }
-
-      const upstream = await fetch(upstreamUrl.toString(), {
-        headers, signal: AbortSignal.timeout(8000),
-      });
-      if (!upstream.ok) {
-        return json({ error: "provider_error", providerStatus: upstream.status, items: [] }, 502);
-      }
-
-      const payload = await upstream.json();
-      const rawItems = Array.isArray(payload) ? payload : payload.items;
-      if (!Array.isArray(rawItems)) {
-        return json({ error: "invalid_provider_schema", items: [] }, 502);
-      }
-      const items = rawItems.map(normalizeOffer).filter(Boolean);
-      const response = json({ query, count: items.length, items }, 200, {
-        "cache-control": "public, max-age=0, s-maxage=1800",
-      });
-      await caches.default.put(cacheKey, response.clone());
       return response;
     } catch {
       return json({ error: "provider_unavailable", items: [] }, 502);
