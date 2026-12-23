@@ -40,7 +40,7 @@ class Product {
   int get lowest => offers.map((e) => e.total).reduce((a, b) => a < b ? a : b);
 }
 
-// 화면 동작을 확인하기 위한 예시 데이터이며 실제 판매 가격이 아닙니다.
+// UI 테스트용 데이터. 실제 판매 가격이나 실제 최저가가 아닙니다.
 const products = <Product>[
   Product('phone-a', '스마트폰 예시 모델 A', 'MODEL-A-256', [
     Offer('예시 판매처 1', 1090000, 0),
@@ -66,13 +66,13 @@ class PriceSearchPage extends StatefulWidget {
 
 class _PriceSearchPageState extends State<PriceSearchPage> {
   final search = TextEditingController();
+  final priceApi = PriceApi();
   Set<String> favorites = {};
   bool favoritesOnly = false;
   bool loaded = false;
-  final priceApi = PriceApi();
+  bool liveLoading = false;
   List<PriceOffer> liveOffers = [];
   String? liveError;
-  bool liveLoading = false;
 
   @override
   void initState() {
@@ -134,7 +134,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
       buffer.write(digits[i]);
     }
-    return buffer.toString() + '원';
+    return '${buffer.toString()}원';
   }
 
   List<Product> get visibleProducts {
@@ -161,8 +161,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     final items = visibleProducts;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('최저가ON',
-            style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text('최저가ON', style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [
           TextButton.icon(
             onPressed: () => setState(() => favoritesOnly = !favoritesOnly),
@@ -180,8 +179,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('살까 말까 고민될 땐,',
-                      style: TextStyle(color: Colors.black54)),
+                  const Text('살까 말까 고민될 땐,', style: TextStyle(color: Colors.black54)),
                   const SizedBox(height: 4),
                   const Text('진짜 최저가부터 확인하세요.',
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -197,7 +195,10 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                           : IconButton(
                               onPressed: () {
                                 search.clear();
-                                setState(() {});
+                                setState(() {
+                                  liveOffers = [];
+                                  liveError = null;
+                                });
                               },
                               icon: const Icon(Icons.close),
                             ),
@@ -225,7 +226,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '현재는 화면 테스트용 예시 가격입니다. 실제 쇼핑몰 가격은 아직 연동되지 않았습니다.',
+                      '아래 예시 가격은 화면 테스트용이며 실제 판매 가격이 아닙니다.',
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
@@ -252,30 +253,49 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             if (liveError != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Text(liveError!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                child: Text(liveError!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12)),
               ),
             if (liveOffers.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Expanded(
+                flex: 2,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   children: [
-                    const Text('실제 제휴 데이터 조회 결과',
+                    const Text('쿠팡 파트너스 검색 결과',
                         style: TextStyle(fontWeight: FontWeight.w800)),
+                    const Text(
+                      '쿠팡 검색 결과이며 타 쇼핑몰 가격 비교가 아닙니다. 배송비 미확인 상품은 총액 순위에서 제외됩니다.',
+                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                    ),
                     const SizedBox(height: 6),
-                    ...liveOffers.map((offer) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${offer.merchant} · ${offer.source} · 갱신 ${offer.updatedAt.toLocal()}'),
-                      trailing: Text('${won(offer.totalPrice)}',
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ...liveOffers.map((offer) => Card(
+                      color: Colors.white,
+                      child: ListTile(
+                        title: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                          '${offer.merchant} · ${offer.source} · 갱신 ${offer.updatedAt.toLocal()}\n'
+                          '${won(offer.price)} + 배송 ${offer.shippingKnown ? won(offer.shipping!) : '확인 필요'}',
+                        ),
+                        isThreeLine: true,
+                        trailing: offer.totalPrice == null
+                            ? const Text('총액 미확인',
+                                style: TextStyle(fontSize: 11, color: Colors.orange))
+                            : Text(won(offer.totalPrice!),
+                                style: const TextStyle(fontWeight: FontWeight.w800)),
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('상품 링크 연결 기능은 다음 단계에서 추가합니다.')),
+                          );
+                        },
+                      ),
                     )),
                   ],
                 ),
               ),
             const SizedBox(height: 8),
             Expanded(
+              flex: 3,
               child: !loaded
                   ? const Center(child: CircularProgressIndicator())
                   : items.isEmpty
@@ -315,8 +335,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                               const SizedBox(height: 4),
                                               Text(p.model,
                                                   style: const TextStyle(
-                                                      color: Colors.black54,
-                                                      fontSize: 12)),
+                                                      color: Colors.black54, fontSize: 12)),
                                             ],
                                           ),
                                         ),
@@ -330,7 +349,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                       ],
                                     ),
                                     const Divider(height: 24),
-                                    const Text('배송비 포함 최저 실구매가',
+                                    const Text('배송비 포함 최저 실구매가 (예시)',
                                         style: TextStyle(color: Colors.black54, fontSize: 12)),
                                     const SizedBox(height: 4),
                                     Text(won(p.lowest),
@@ -340,30 +359,27 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                             fontWeight: FontWeight.w900)),
                                     const SizedBox(height: 8),
                                     Text(
-                                      '최저가 예시 · ' + best.store + ' · 상품 ' +
-                                          won(best.price) + ' + 배송 ' + won(best.shipping),
+                                      '예시 최저가 · ${best.store} · 상품 ${won(best.price)} + 배송 ${won(best.shipping)}',
                                       style: const TextStyle(fontSize: 11)),
                                     const SizedBox(height: 12),
-                                    Text('비교 판매처 ' + p.offers.length.toString() + '곳',
+                                    Text('예시 판매처 ${p.offers.length}곳',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w700, fontSize: 12)),
                                     const SizedBox(height: 6),
-                                    ...sorted.map(
-                                      (o) => Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 4),
-                                        child: Row(
-                                          children: [
-                                            Expanded(child: Text(o.store,
-                                                style: const TextStyle(fontSize: 12))),
-                                            Text(won(o.price) + ' + 배송 ' +
-                                                won(o.shipping) + ' = ' + won(o.total),
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600)),
-                                          ],
-                                        ),
+                                    ...sorted.map((o) => Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4),
+                                      child: Row(
+                                        children: [
+                                          Expanded(child: Text(o.store,
+                                              style: const TextStyle(fontSize: 12))),
+                                          Text(
+                                            '${won(o.price)} + 배송 ${won(o.shipping)} = ${won(o.total)}',
+                                            style: const TextStyle(
+                                                fontSize: 11, fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
                                       ),
-                                    ),
+                                    )),
                                   ],
                                 ),
                               ),
