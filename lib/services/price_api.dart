@@ -17,6 +17,7 @@ class PriceOffer {
     required this.source,
     required this.updatedAt,
     required this.shippingKnown,
+    required this.imageUrl,
   });
 
   final String id;
@@ -32,6 +33,7 @@ class PriceOffer {
   final String source;
   final DateTime updatedAt;
   final bool shippingKnown;
+  final Uri? imageUrl;
 
   factory PriceOffer.fromJson(Map<String, dynamic> json) {
     final productUrl = Uri.parse(json['productUrl'] as String);
@@ -45,6 +47,17 @@ class PriceOffer {
       if (affiliateUrl.scheme != 'https' ||
           affiliateUrl.host.toLowerCase() != 'link.coupang.com') {
         throw const FormatException('제휴 링크 주소가 올바르지 않습니다.');
+      }
+    }
+    final imageValue = json['imageUrl'] as String?;
+    Uri? imageUrl;
+    if (imageValue != null) {
+      final candidate = Uri.tryParse(imageValue);
+      if (candidate != null &&
+          candidate.scheme == 'https' &&
+          (candidate.host == 'coupangcdn.com' ||
+              candidate.host.endsWith('.coupangcdn.com'))) {
+        imageUrl = candidate;
       }
     }
     final isAffiliateLink = json['isAffiliateLink'] == true;
@@ -75,6 +88,7 @@ class PriceOffer {
       source: (json['source'] as String?) ?? '',
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       shippingKnown: shippingKnown,
+      imageUrl: imageUrl,
     );
   }
 }
