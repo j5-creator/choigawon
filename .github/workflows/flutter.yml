@@ -11,7 +11,8 @@ on:
 
 concurrency:
   group: choigawon-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a long Android release build whenever a new commit lands.
+  cancel-in-progress: false
 
 jobs:
   validate:
@@ -63,6 +64,8 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
       - name: Generate Android platform scaffolding
         run: flutter create --platforms=android --org=kr.co --project-name=choigawon .
       - name: Build release APK
