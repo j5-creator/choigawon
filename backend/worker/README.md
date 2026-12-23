@@ -30,5 +30,12 @@ npx wrangler secret put COUPANG_SECRET_KEY
 - 쿠팡 파트너스 인증정보가 아직 설정되지 않았으므로 실제 검색은 작동하지 않습니다.
 - 쿠팡 단일 제공처 검색은 여러 쇼핑몰 통합 가격비교가 아닙니다. 다른 쇼핑몰은 공식 API/제휴 피드를 별도로 확보해야 합니다.
 
+## Approved data-source strategy
+- Coupang Partners product search is the current affiliate-backed source. It does not currently provide confirmed shipping costs in the normalized response, so those offers must remain outside confirmed total-price ranking until shipping is verified.
+- Naver Developer Center Shopping Search API is not a viable new integration: Naver announced that the Shopping Search API ended on 2026-07-31 and that no replacement API would be provided for that API. Do not build against the retired endpoint.
+- The SK Open API 11st product page currently documents category lookup and error codes, not a public multi-merchant product-price search feed; do not treat it as a price-search provider.
+- LinkPrice is a candidate for a later approved feed integration: its official affiliate page describes a Hot Deal API for real-time merchant popular and lowest-priced product data, plus a deep-link API. Actual access, merchant coverage, fields, terms, and eligibility must be confirmed with LinkPrice before implementation.
+- Do not scrape shopping sites or use unofficial endpoints. Add a provider only after its official access terms and response schema are confirmed.
+
 ## Deploy
 Cloudflare 계정에서 이 폴더를 Worker로 배포하고 secrets를 등록한 뒤, Flutter 앱 빌드에 HTTPS API 주소를 전달합니다. API 키를 채팅이나 Git 저장소에 올리지 마세요.
