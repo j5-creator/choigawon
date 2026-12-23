@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'services/price_api.dart';
 
 void main() {
@@ -283,10 +284,16 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                 style: TextStyle(fontSize: 11, color: Colors.orange))
                             : Text(won(offer.totalPrice!),
                                 style: const TextStyle(fontWeight: FontWeight.w800)),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('상품 링크 연결 기능은 다음 단계에서 추가합니다.')),
+                        onTap: () async {
+                          final launched = await launchUrl(
+                            offer.productUrl,
+                            mode: LaunchMode.externalApplication,
                           );
+                          if (!launched && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('상품 페이지를 열 수 없습니다.')),
+                            );
+                          }
                         },
                       ),
                     )),
