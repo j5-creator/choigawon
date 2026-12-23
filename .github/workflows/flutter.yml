@@ -69,7 +69,23 @@ jobs:
       - name: Generate Android platform scaffolding
         run: flutter create --platforms=android --org=kr.co --project-name=choigawon .
       - name: Build release APK
-        run: flutter build apk --release --verbose
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            set +e
+            flutter build apk --release --verbose 2>&1 | tee build.log
+            build_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$build_status" -eq 0 ]; then
+              exit 0
+            fi
+            if grep -Eq 'status code 429|Too Many Requests' build.log && [ "$attempt" -lt 4 ]; then
+              echo "Maven Central rate limit detected; retrying build (attempt $((attempt + 1))/4)."
+              sleep $((attempt * 20))
+            else
+              exit "$build_status"
+            fi
+          done
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
