@@ -127,14 +127,12 @@ void main() {
     expect(find.text('가격 조회 서버 주소를 저장했습니다.'), findsOneWidget);
   });
 
-  testWidgets('상품명 검색으로 결과를 필터링한다', (tester) async {
+  testWidgets('실제 조회 전에는 예시 가격을 최저가처럼 표시하지 않는다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(EditableText), 'MODEL-B');
-    await tester.pumpAndSettle();
-
-    expect(find.text('무선 헤드폰 예시 모델 B'), findsOneWidget);
-    expect(find.text('스마트폰 예시 모델 A'), findsNothing);
+    expect(find.textContaining('예시 판매처'), findsNothing);
+    expect(find.textContaining('아래 예시 가격'), findsNothing);
+    expect(find.textContaining('확인된 실시간 가격만 비교 결과에 표시합니다.'), findsOneWidget);
   });
 }
