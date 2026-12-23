@@ -70,6 +70,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   final search = TextEditingController();
   final priceApi = PriceApi();
   Set<String> favorites = {};
+  List<String> recentSearches = [];
   bool favoritesOnly = false;
   bool loaded = false;
   bool liveLoading = false;
@@ -88,6 +89,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     if (!mounted) return;
     setState(() {
       favorites = (prefs.getStringList('favorite_ids') ?? []).toSet();
+      recentSearches = prefs.getStringList('recent_searches') ?? [];
       loaded = true;
     });
   }
@@ -98,6 +100,8 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       setState(() => liveError = '상품명 또는 모델명을 2자 이상 입력해주세요.');
       return;
     }
+    await rememberSearch(query);
+    if (!mounted) return;
     setState(() {
       liveLoading = true;
       liveSearchCompleted = false;
@@ -126,6 +130,31 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     } finally {
       if (mounted) setState(() => liveLoading = false);
     }
+  }
+
+  Future<void> rememberSearch(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return;
+    final next = [
+      normalized,
+      ...recentSearches.where(
+        (item) => item.toLowerCase() != normalized.toLowerCase(),
+      ),
+    ].take(5).toList();
+    setState(() => recentSearches = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('recent_searches', next);
+  }
+
+  Future<void> clearRecentSearches() async {
+    setState(() => recentSearches = []);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('recent_searches');
+  }
+
+  void searchFromHistory(String query) {
+    search.text = query;
+    searchLivePrices();
   }
 
   Future<void> toggleFavorite(String id) async {
@@ -227,6 +256,36 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                       ),
                     ),
                   ),
+                  if (recentSearches.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Text('최근 검색',
+                            style: TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: clearRecentSearches,
+                          style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero),
+                          child: const Text('기록 삭제',
+                              style: TextStyle(fontSize: 11)),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: recentSearches.map((query) => ActionChip(
+                        label: Text(query,
+                            style: const TextStyle(fontSize: 11)),
+                        onPressed: liveLoading
+                            ? null
+                            : () => searchFromHistory(query),
+                      )).toList(),
+                    ),
+                  ],
                 ],
               ),
             ),
