@@ -80,19 +80,63 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     try {
       await showDialog<void>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) {
+        var checkingHealth = false;
+        String? healthMessage;
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('가격 조회 서버 설정'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: 'HTTPS Worker 주소',
-              hintText: 'https://your-worker.workers.dev',
-              helperText: 'API 주소만 입력하세요. 비밀키는 입력하지 마세요.',
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'HTTPS Worker 주소',
+                  hintText: 'https://your-worker.workers.dev',
+                  helperText: 'API 주소만 입력하세요. 비밀키는 입력하지 마세요.',
+                ),
+              ),
+              if (healthMessage != null) ...[
+                const SizedBox(height: 8),
+                Text(healthMessage!, style: TextStyle(
+                  fontSize: 12,
+                  color: healthMessage == '최저가ON 서버 연결 정상' ? Colors.green : Colors.red,
+                )),
+              ],
+            ],
           ),
           actions: [
+            TextButton.icon(
+              onPressed: checkingHealth ? null : () async {
+                setDialogState(() {
+                  checkingHealth = true;
+                  healthMessage = null;
+                });
+                try {
+                  await priceApi.checkHealth(baseUrl: controller.text.trim());
+                  if (dialogContext.mounted) {
+                    setDialogState(() => healthMessage = '최저가ON 서버 연결 정상');
+                  }
+                } catch (error) {
+                  if (dialogContext.mounted) {
+                    setDialogState(() => healthMessage = error.toString());
+                  }
+                } finally {
+                  if (dialogContext.mounted) {
+                    setDialogState(() => checkingHealth = false);
+                  }
+                }
+              },
+              icon: checkingHealth
+                  ? const SizedBox(width: 14, height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.wifi_tethering, size: 18),
+              label: Text(checkingHealth ? '확인 중...' : '연결 테스트'),
+            ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('취소'),
@@ -127,7 +171,8 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             ),
           ],
         ),
-      );
+        );
+      },
     } finally {
       // Keep the controller alive while the dialog's reverse transition
       // finishes, because its TextField remains mounted during the animation.
