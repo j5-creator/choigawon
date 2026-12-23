@@ -18,6 +18,23 @@ void main() {
     expect(find.text('최저가ON은 제휴 링크를 통해 구매가 발생하면 일정액의 수수료를 제공받을 수 있습니다.'), findsOneWidget);
   });
 
+  testWidgets('최근 검색어를 저장하고 다시 선택할 수 있다', (tester) async {
+    await tester.pumpWidget(const ChoiGaWonApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText), '블루투스 이어폰');
+    await tester.tap(find.text('실제 가격 조회'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('최근 검색'), findsOneWidget);
+    expect(find.text('블루투스 이어폰'), findsOneWidget);
+    expect(find.text('기록 삭제'), findsOneWidget);
+
+    await tester.tap(find.text('기록 삭제'));
+    await tester.pumpAndSettle();
+    expect(find.text('최근 검색'), findsNothing);
+  });
+
   testWidgets('상품명 검색으로 결과를 필터링한다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
