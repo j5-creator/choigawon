@@ -8,6 +8,40 @@ const json = (data, status = 200, headers = {}) =>
     },
   });
 
+const SEARCH_LIMIT = 10;
+const WINDOW_MS = 60 * 60 * 1000;
+
+export class CoupangSearchLimiter {
+  constructor(state) {
+    this.state = state;
+  }
+
+  async fetch() {
+    const now = Date.now();
+    let result;
+    await this.state.storage.transaction(async (txn) => {
+      const previous = (await txn.get("search_timestamps")) || [];
+      const recent = previous.filter((stamp) =>
+        Number.isFinite(stamp) && now - stamp < WINDOW_MS
+      );
+      if (recent.length >= SEARCH_LIMIT) {
+        result = {
+          allowed: false,
+          retryAfterSeconds: Math.max(
+            1, Math.ceil((recent[0] + WINDOW_MS - now) / 1000),
+          ),
+        };
+        await txn.put("search_timestamps", recent);
+        return;
+      }
+      recent.push(now);
+      await txn.put("search_timestamps", recent);
+      result = { allowed: true, remaining: SEARCH_LIMIT - recent.length };
+    });
+    return json(result, result.allowed ? 200 : 429);
+  }
+}
+
 function toHex(buffer) {
   return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -49,8 +83,6 @@ function normalizeCoupangProduct(item) {
     return null;
   }
 
-  // The search response does not establish the final delivery charge.
-  // Never rank a product using a fabricated zero-won shipping cost.
   return {
     id: String(item.productId),
     title: item.productName.trim(),
@@ -122,7 +154,7 @@ export default {
     const url = new URL(request.url);
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "choigawon-api", version: 4 });
+      return json({ status: "ok", service: "choigawon-api", version: 5 });
     }
     if (url.pathname !== "/v1/search") return json({ error: "not_found" }, 404);
 
@@ -145,7 +177,28 @@ export default {
     const cached = await caches.default.match(cacheKey);
     if (cached) return cached;
 
+    if (!env.COUPANG_LIMITER) {
+      return json({
+        error: "rate_limiter_not_configured",
+        message: "검색 API 호출 한도 보호 장치가 설정되지 않았습니다.",
+        items: [],
+      }, 503);
+    }
+
     try {
+      const limiterId = env.COUPANG_LIMITER.idFromName("global-coupang-search");
+      const limiter = env.COUPANG_LIMITER.get(limiterId);
+      const quotaResponse = await limiter.fetch("https://limiter.internal/consume");
+      const quota = await quotaResponse.json();
+      if (!quotaResponse.ok || quota.allowed !== true) {
+        return json({
+          error: "search_quota_reached",
+          message: "쿠팡 검색 API의 시간당 호출 한도에 도달했습니다. 잠시 후 다시 시도해주세요.",
+          retryAfterSeconds: quota.retryAfterSeconds ?? 3600,
+          items: [],
+        }, 429, { "retry-after": String(quota.retryAfterSeconds ?? 3600) });
+      }
+
       const response = await searchCoupang(query, env);
       if (response.status === 200) {
         await caches.default.put(cacheKey, response.clone());
