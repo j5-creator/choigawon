@@ -39,4 +39,22 @@ npx wrangler secret put COUPANG_SECRET_KEY
 - 실제 사용 시 쿠팡 파트너스 운영정책에 맞춰 활동 채널을 등록하고, 제휴 활동에 따른 경제적 이해관계 표시 문구를 사용자에게 명확히 노출합니다.
 
 ## Deploy
-Cloudflare 계정에서 이 폴더를 Worker로 배포하고 secrets를 등록한 뒤, Flutter 앱 빌드에 HTTPS API 주소를 전달합니다. API 키를 채팅이나 Git 저장소에 올리지 마세요.
+프로젝트 루트가 아닌 `backend/worker` 디렉터리에서 실행합니다.
+
+```sh
+npm install
+npx wrangler login
+npx wrangler secret put COUPANG_ACCESS_KEY
+npx wrangler secret put COUPANG_SECRET_KEY
+npx wrangler deploy
+```
+
+배포 후 Worker의 HTTPS 주소에 `/health`를 붙여 상태를 확인합니다. 정상 응답은 `status: ok`입니다.
+
+Flutter 앱은 API 주소를 빌드 시 전달해야 합니다.
+
+```sh
+flutter build apk --release --dart-define=API_BASE_URL=https://YOUR-WORKER.workers.dev
+```
+
+`YOUR-WORKER`는 실제 배포된 Worker 주소로 바꿉니다. API 키는 앱 빌드 인자에 넣지 않습니다. API 키는 Worker secrets에만 저장하고 채팅이나 Git 저장소에 올리지 마세요.
