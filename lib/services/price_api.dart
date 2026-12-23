@@ -72,7 +72,18 @@ class PriceOffer {
     Uri? imageUrl;
     if (imageValue != null) {
       final candidate = Uri.tryParse(imageValue);
-      if (candidate != null && candidate.scheme == 'https') {
+      const allowedImageDomains = {
+        'coupangcdn.com', 'adpick.co.kr', '11st.co.kr',
+        'gmarket.co.kr', 'auction.co.kr', 'ssg.com',
+        'lotteon.com', 'wemakeprice.com', 'tmon.co.kr',
+        'interpark.com', 'naver.com',
+      };
+      final host = candidate?.host.toLowerCase() ?? '';
+      final trustedImageHost = allowedImageDomains.any(
+        (domain) => host == domain || host.endsWith('.$domain'),
+      );
+      if (candidate != null && candidate.scheme == 'https' &&
+          trustedImageHost) {
         imageUrl = candidate;
       }
     }
