@@ -114,7 +114,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
 
   final search = TextEditingController();
   List<String> recentSearches = [];
-  bool loaded = false;
   bool opening = false;
 
   @override
@@ -128,7 +127,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     if (!mounted) return;
     setState(() {
       recentSearches = prefs.getStringList('recent_searches') ?? [];
-      loaded = true;
     });
   }
 
