@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ChoiGaWonApp());
+}
+
+class ChoiGaWonApp extends StatelessWidget {
+  const ChoiGaWonApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: '최저가ON',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2457E6)),
+          scaffoldBackgroundColor: const Color(0xFFF6F7FB),
+        ),
+        home: const PriceSearchPage(),
+      );
+}
+
+class Offer {
+  const Offer(this.store, this.price, this.shipping);
+  final String store;
+  final int price;
+  final int shipping;
+  int get total => price + shipping;
+}
+
+class Product {
+  const Product(this.id, this.name, this.model, this.offers);
+  final String id;
+  final String name;
+  final String model;
+  final List<Offer> offers;
+  int get lowest => offers.map((e) => e.total).reduce((a, b) => a < b ? a : b);
+}
+
+// 화면 동작을 확인하기 위한 예시 데이터이며 실제 판매 가격이 아닙니다.
+const products = <Product>[
+  Product('phone-a', '스마트폰 예시 모델 A', 'MODEL-A-256', [
+    Offer('예시 판매처 1', 1090000, 0),
+    Offer('예시 판매처 2', 1060000, 3000),
+    Offer('예시 판매처 3', 1110000, 0),
+  ]),
+  Product('headphone-b', '무선 헤드폰 예시 모델 B', 'MODEL-B', [
+    Offer('예시 판매처 1', 279000, 0),
+    Offer('예시 판매처 2', 269000, 3000),
+  ]),
+  Product('watch-c', '스마트워치 예시 모델 C', 'MODEL-C-44', [
+    Offer('예시 판매처 1', 349000, 2500),
+    Offer('예시 판매처 2', 359000, 0),
+  ]),
+];
+
+class PriceSearchPage extends StatefulWidget {
+  const PriceSearchPage({super.key});
+
+  @override
+  State<PriceSearchPage> createState() => _PriceSearchPageState();
+}
+
+class _PriceSearchPageState extends State<PriceSearchPage> {
+  final search = TextEditingController();
+  Set<String> favorites = {};
+  bool favoritesOnly = false;
+  bool loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadFavorites();
+  }
+
+  Future<void> loadFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      favorites = (prefs.getStringList('favorite_ids') ?? []).toSet();
+      loaded = true;
+    });
+  }
+
+  Future<void> toggleFavorite(String id) async {
+    final next = Set<String>.from(favorites);
+    if (next.contains(id)) {
+      next.remove(id);
+    } else {
+      next.add(id);
+    }
+    setState(() => favorites = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('favorite_ids', next.toList());
+  }
+
+  String won(int value) {
+    final digits = value.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString() + '원';
+  }
+
+  List<Product> get visibleProducts {
+    final q = search.text.trim().toLowerCase();
+    final result = products.where((p) {
+      final match = q.isEmpty ||
+          p.name.toLowerCase().contains(q) ||
+          p.model.toLowerCase().contains(q);
+      return match && (!favoritesOnly || favorites.contains(p.id));
+    }).toList();
+    result.sort((a, b) => a.lowest.compareTo(b.lowest));
+    return result;
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = visibleProducts;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('최저가ON',
+            style: TextStyle(fontWeight: FontWeight.w900)),
+        actions: [
+          TextButton.icon(
+            onPressed: () => setState(() => favoritesOnly = !favoritesOnly),
+            icon: Icon(favoritesOnly ? Icons.favorite : Icons.favorite_border),
+            label: Text(favoritesOnly ? '전체 보기' : '관심상품'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('살까 말까 고민될 땐,',
+                      style: TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 4),
+                  const Text('진짜 최저가부터 확인하세요.',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: '상품명 또는 정확한 모델명 검색',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: () {
+                                search.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF0FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Color(0xFF2457E6), size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '현재는 화면 테스트용 예시 가격입니다. 실제 쇼핑몰 가격은 아직 연동되지 않았습니다.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: !loaded
+                  ? const Center(child: CircularProgressIndicator())
+                  : items.isEmpty
+                      ? const Center(child: Text('검색 결과가 없습니다.'))
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final p = items[index];
+                            final sorted = [...p.offers]
+                              ..sort((a, b) => a.total.compareTo(b.total));
+                            final best = sorted.first;
+                            final favorite = favorites.contains(p.id);
+                            return Card(
+                              color: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: const BorderSide(color: Color(0xFFE8EAF0)),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(p.name,
+                                                  style: const TextStyle(
+                                                      fontWeight: FontWeight.w800,
+                                                      fontSize: 16)),
+                                              const SizedBox(height: 4),
+                                              Text(p.model,
+                                                  style: const TextStyle(
+                                                      color: Colors.black54,
+                                                      fontSize: 12)),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () => toggleFavorite(p.id),
+                                          icon: Icon(
+                                            favorite ? Icons.favorite : Icons.favorite_border,
+                                            color: favorite ? Colors.red : Colors.black45,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const Divider(height: 24),
+                                    const Text('배송비 포함 최저 실구매가',
+                                        style: TextStyle(color: Colors.black54, fontSize: 12)),
+                                    const SizedBox(height: 4),
+                                    Text(won(p.lowest),
+                                        style: const TextStyle(
+                                            color: Color(0xFF2457E6),
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w900)),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      '최저가 예시 · ' + best.store + ' · 상품 ' +
+                                          won(best.price) + ' + 배송 ' + won(best.shipping),
+                                      style: const TextStyle(fontSize: 11)),
+                                    const SizedBox(height: 12),
+                                    Text('비교 판매처 ' + p.offers.length.toString() + '곳',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700, fontSize: 12)),
+                                    const SizedBox(height: 6),
+                                    ...sorted.map(
+                                      (o) => Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 4),
+                                        child: Row(
+                                          children: [
+                                            Expanded(child: Text(o.store,
+                                                style: const TextStyle(fontSize: 12))),
+                                            Text(won(o.price) + ' + 배송 ' +
+                                                won(o.shipping) + ' = ' + won(o.total),
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
