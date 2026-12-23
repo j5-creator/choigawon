@@ -1,0 +1,24 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:choigawon/main.dart';
+
+void main() {
+  testWidgets('최저가ON 검색 화면이 표시된다', (tester) async {
+    await tester.pumpWidget(const ChoiGaWonApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('최저가ON'), findsOneWidget);
+    expect(find.text('진짜 최저가부터 확인하세요.'), findsOneWidget);
+    expect(find.text('스마트폰 예시 모델 A'), findsOneWidget);
+  });
+
+  testWidgets('상품명 검색으로 결과를 필터링한다', (tester) async {
+    await tester.pumpWidget(const ChoiGaWonApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText), 'MODEL-B');
+    await tester.pumpAndSettle();
+
+    expect(find.text('무선 헤드폰 예시 모델 B'), findsOneWidget);
+    expect(find.text('스마트폰 예시 모델 A'), findsNothing);
+  });
+}
