@@ -8,7 +8,7 @@ PriceOffer offer({
   String model = '',
   int price = 100000,
   int? shipping = 0,
-  int? total = 100000,
+  int? total,
 }) {
   return PriceOffer(
     id: id,
