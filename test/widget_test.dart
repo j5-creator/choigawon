@@ -1,7 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:choigawon/main.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('최저가ON 검색 화면이 표시된다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
