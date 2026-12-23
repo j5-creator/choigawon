@@ -21,7 +21,10 @@ void main() {
     expect(find.text('G마켓'), findsOneWidget);
     expect(find.text('옥션'), findsOneWidget);
     expect(find.text('SSG.COM'), findsOneWidget);
-    expect(find.text('내 쿠팡 제휴 링크'), findsOneWidget);
+    final affiliateHeading = find.text('내 쿠팡 제휴 링크');
+    await tester.ensureVisible(affiliateHeading);
+    await tester.pumpAndSettle();
+    expect(affiliateHeading, findsOneWidget);
   });
 
   testWidgets('검색어 2자 미만이면 쇼핑몰을 열지 않는다', (tester) async {
@@ -58,7 +61,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(EditableText), '무선 헤드폰');
-    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.pumpAndSettle();
+    final clearButton = find.widgetWithIcon(IconButton, Icons.close);
+    expect(clearButton, findsOneWidget);
+    await tester.tap(clearButton);
     await tester.pumpAndSettle();
 
     expect(find.text('상품명 또는 모델명 입력'), findsOneWidget);
