@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +49,46 @@ void main() {
 
     expect(find.text('실제 가격 검색 서버가 아직 연결되지 않았습니다.'), findsOneWidget);
     expect(find.text('무선 헤드폰'), findsNWidgets(2));
+  });
+
+
+  testWidgets('저장한 실시간 관심상품을 다시 열고 해제할 수 있다', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'live_favorite_offers': [
+        jsonEncode({
+          'id': 'saved-1',
+          'title': 'MODEL-SAVED 무선 헤드폰',
+          'model': 'MODEL-SAVED',
+          'price': 50000,
+          'shipping': 0,
+          'totalPrice': 50000,
+          'shippingKnown': true,
+          'merchant': '테스트 판매처',
+          'productUrl': 'https://shop.example/saved-1',
+          'affiliateUrl': null,
+          'isAffiliateLink': false,
+          'source': '테스트 제공처',
+          'updatedAt': '2026-12-24T00:00:00Z',
+          'imageUrl': null,
+        }),
+      ],
+    });
+
+    await tester.pumpWidget(const ChoiGaWonApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('관심상품'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('저장한 실시간 관심상품'), findsOneWidget);
+    expect(find.text('MODEL-SAVED 무선 헤드폰'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('관심상품 해제'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('저장한 실시간 관심상품이 없습니다.'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('live_favorite_offers'), isEmpty);
   });
 
   testWidgets('상품명 검색으로 결과를 필터링한다', (tester) async {
