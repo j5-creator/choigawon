@@ -83,7 +83,7 @@ void main() {
     expect(find.text('저장한 실시간 관심상품'), findsOneWidget);
     expect(find.text('MODEL-SAVED 무선 헤드폰'), findsOneWidget);
 
-    final removeFavorite = find.byTooltip('관심상품 해제');
+    final removeFavorite = find.byKey(const ValueKey('live-favorite-saved-1'));
     await tester.ensureVisible(removeFavorite);
     await tester.tap(removeFavorite);
     await tester.pumpAndSettle();
