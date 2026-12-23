@@ -306,7 +306,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     final offersToShow = favoritesOnly ? favoriteOffers : liveOffers;
     final isAdpickResults = !favoritesOnly &&
         offersToShow.any((offer) => offer.source.contains('ADPICK'));
-    final matchedLiveGroups = const ProductMatcher().groupExactMatches(offersToShow);
+    final matchedLiveGroups = isAdpickResults
+        ? const <MatchedPriceGroup>[]
+        : const ProductMatcher().groupExactMatches(offersToShow);
     final unmatchedLiveCount = offersToShow.length -
         matchedLiveGroups.fold<int>(0, (sum, group) => sum + group.offers.length);
     return Scaffold(
