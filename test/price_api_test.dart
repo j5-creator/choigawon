@@ -36,6 +36,16 @@ void main() {
   });
 
 
+
+  test('설정하지 않은 서버 주소에서는 실제 조회를 시도하지 않는다', () async {
+    final api = PriceApi(baseUrl: '');
+    await expectLater(
+      api.search('wireless headphones'),
+      throwsA(isA<PriceSearchException>()),
+    );
+    api.close();
+  });
+
   test('HTTPS Worker 주소를 설정할 수 있다', () {
     final api = PriceApi(baseUrl: '');
     api.setBaseUrl('https://choigawon-api.example.workers.dev');
