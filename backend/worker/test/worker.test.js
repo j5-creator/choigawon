@@ -10,7 +10,7 @@ test("health route reports service status", async () => {
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "choigawon-api",
-    version: 5,
+    version: 6,
   });
 });
 
@@ -49,6 +49,7 @@ test("Coupang search maps product data and never invents shipping", async () => 
   const originalCaches = globalThis.caches;
   let requestedUrl;
   let authorization;
+  let upstreamCall = 0;
   globalThis.caches = {
     default: {
       match: async () => undefined,
@@ -58,19 +59,27 @@ test("Coupang search maps product data and never invents shipping", async () => 
   globalThis.fetch = async (url, options) => {
     requestedUrl = new URL(url);
     authorization = options.headers.Authorization;
+    upstreamCall += 1;
+    if (upstreamCall === 1) {
+      return new Response(JSON.stringify({
+        rCode: "0",
+        rMessage: "success",
+        data: { productData: [{
+          productId: 12345, productName: "Exact model test product",
+          productPrice: 99000, productImage: "https://image.example/product.jpg",
+          productUrl: "https://www.coupang.com/vp/products/12345", isRocket: true,
+        }] },
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    assert.equal(requestedUrl.pathname,
+      "/v2/providers/affiliate_open_api/apis/openapi/v1/deeplink");
+    assert.equal(options.method, "POST");
+    assert.deepEqual(JSON.parse(options.body).coupangUrls,
+      ["https://www.coupang.com/vp/products/12345"]);
     return new Response(JSON.stringify({
-      rCode: "0",
-      rMessage: "success",
-      data: {
-        productData: [{
-          productId: 12345,
-          productName: "Exact model test product",
-          productPrice: 99000,
-          productImage: "https://image.example/product.jpg",
-          productUrl: "https://www.coupang.com/vp/products/12345",
-          isRocket: true,
-        }],
-      },
+      rCode: "0", rMessage: "success",
+      data: [{ originalUrl: "https://www.coupang.com/vp/products/12345",
+        shortenUrl: "https://link.coupang.com/a/test123" }],
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
 
@@ -105,6 +114,9 @@ test("Coupang search maps product data and never invents shipping", async () => 
     assert.equal(body.items[0].shipping, null);
     assert.equal(body.items[0].totalPrice, null);
     assert.equal(body.items[0].productUrl, "https://www.coupang.com/vp/products/12345");
+    assert.equal(body.items[0].affiliateUrl, "https://link.coupang.com/a/test123");
+    assert.equal(body.items[0].isAffiliateLink, true);
+    assert.equal(upstreamCall, 2);
   } finally {
     globalThis.fetch = originalFetch;
     if (originalCaches === undefined) delete globalThis.caches;
@@ -117,8 +129,8 @@ test("global limiter allows at most ten searches in a rolling hour", async () =>
   const state = {
     storage: {
       transaction: async (callback) => callback({
-        get: async (key) => key === "search_timestamps" ? stored : undefined,
-        put: async (key, value) => { if (key === "search_timestamps") stored = value; },
+        get: async (key) => key === "timestamps:search" ? stored : undefined,
+        put: async (key, value) => { if (key === "timestamps:search") stored = value; },
       }),
     },
   };
