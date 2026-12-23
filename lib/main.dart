@@ -547,6 +547,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                         ),
                                       ),
                                       IconButton(
+                                        key: ValueKey('live-favorite-${offer.id}'),
                                         tooltip: favoriteOffers.any((item) => item.id == offer.id)
                                             ? '관심상품 해제' : '관심상품 저장',
                                         visualDensity: VisualDensity.compact,
@@ -624,6 +625,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                               style: TextStyle(fontSize: 10, color: Colors.orange)),
                                         ),
                                         IconButton(
+                                          key: ValueKey('live-favorite-${offer.id}'),
                                           tooltip: favoriteOffers.any((item) => item.id == offer.id)
                                               ? '관심상품 해제' : '관심상품 저장',
                                           visualDensity: VisualDensity.compact,
