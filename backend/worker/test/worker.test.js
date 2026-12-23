@@ -10,7 +10,7 @@ test("health route reports service status", async () => {
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "choigawon-api",
-    version: 4,
+    version: 5,
   });
 });
 
@@ -98,4 +98,27 @@ test("Coupang search maps product data and never invents shipping", async () => 
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;
   }
+});
+
+test("global limiter allows at most ten searches in a rolling hour", async () => {
+  let stored = [];
+  const state = {
+    storage: {
+      transaction: async (callback) => callback({
+        get: async (key) => key === "search_timestamps" ? stored : undefined,
+        put: async (key, value) => { if (key === "search_timestamps") stored = value; },
+      }),
+    },
+  };
+  const limiter = new (await import("../src/index.js")).CoupangSearchLimiter(state);
+  for (let i = 0; i < 10; i++) {
+    const response = await limiter.fetch();
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).allowed, true);
+  }
+  const blocked = await limiter.fetch();
+  assert.equal(blocked.status, 429);
+  const body = await blocked.json();
+  assert.equal(body.allowed, false);
+  assert.ok(body.retryAfterSeconds > 0);
 });
