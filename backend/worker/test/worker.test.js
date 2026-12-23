@@ -47,6 +47,7 @@ test("missing provider credentials never return mock products", async () => {
 test("Coupang search maps product data and never invents shipping", async () => {
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
+  const requestedUrls = [];
   let requestedUrl;
   let authorization;
   let upstreamCall = 0;
@@ -58,6 +59,7 @@ test("Coupang search maps product data and never invents shipping", async () => 
   };
   globalThis.fetch = async (url, options) => {
     requestedUrl = new URL(url);
+    requestedUrls.push(requestedUrl);
     authorization = options.headers.Authorization;
     upstreamCall += 1;
     if (upstreamCall === 1) {
@@ -101,8 +103,10 @@ test("Coupang search maps product data and never invents shipping", async () => 
       },
     );
     assert.equal(response.status, 200);
-    assert.equal(requestedUrl.pathname,
+    assert.equal(requestedUrls[0].pathname,
       "/v2/providers/affiliate_open_api/apis/openapi/products/search");
+    assert.equal(requestedUrls[1].pathname,
+      "/v2/providers/affiliate_open_api/apis/openapi/v1/deeplink");
     assert.equal(requestedUrl.searchParams.get("keyword"), "Exact model");
     assert.ok(authorization.includes(",signed-date="));
     assert.match(authorization, /signature=[a-f0-9]{64}$/);
