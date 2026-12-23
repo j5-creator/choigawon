@@ -91,6 +91,33 @@ void main() {
     expect(prefs.getStringList('live_favorite_offers'), isEmpty);
   });
 
+
+  testWidgets('가격 조회 Worker 주소를 앱에서 저장할 수 있다', (tester) async {
+    await tester.pumpWidget(const ChoiGaWonApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('가격 조회 서버 설정'));
+    await tester.pumpAndSettle();
+
+    final endpointField = find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.labelText == 'HTTPS Worker 주소',
+    );
+    await tester.enterText(
+      endpointField,
+      'https://choigawon-api.example.workers.dev',
+    );
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString('api_base_url'),
+      'https://choigawon-api.example.workers.dev',
+    );
+    expect(find.text('가격 조회 서버 주소를 저장했습니다.'), findsOneWidget);
+  });
+
   testWidgets('상품명 검색으로 결과를 필터링한다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
