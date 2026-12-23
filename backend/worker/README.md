@@ -3,7 +3,7 @@
 Cloudflare Worker 기반의 쿠팡 파트너스 상품 검색 어댑터입니다. 인증정보는 앱에 넣지 않고 Cloudflare Worker secrets에만 저장합니다.
 
 ## Routes
-- `GET /health`: 상태 확인
+- `GET /health`: 서버 상태와 쿠팡 파트너스 인증정보 등록 여부(`providerConfigured`) 확인. 키 값 자체는 응답에 포함하지 않습니다.
 - `GET /v1/search?q=상품명`: 쿠팡 파트너스 검색 API 호출
 
 ## Credentials
