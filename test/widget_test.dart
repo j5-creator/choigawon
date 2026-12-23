@@ -53,6 +53,10 @@ void main() {
 
 
   testWidgets('저장한 실시간 관심상품을 다시 열고 해제할 수 있다', (tester) async {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
       'live_favorite_offers': [
         jsonEncode({
@@ -85,7 +89,8 @@ void main() {
 
     final removeFavorite = find.byKey(const ValueKey('live-favorite-saved-1'));
     await tester.ensureVisible(removeFavorite);
-    await tester.tap(removeFavorite);
+    await tester.pumpAndSettle();
+    await tester.tap(removeFavorite, warnIfMissed: false);
     await tester.pumpAndSettle();
 
     expect(find.text('저장한 실시간 관심상품이 없습니다.'), findsOneWidget);
