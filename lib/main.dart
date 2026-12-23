@@ -313,12 +313,33 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                               ...ranked.map((offer) => ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 dense: true,
+                                leading: offer.imageUrl == null
+                                    ? const SizedBox(
+                                        width: 52,
+                                        height: 52,
+                                        child: Icon(Icons.shopping_bag_outlined),
+                                      )
+                                    : ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.network(
+                                          offer.imageUrl.toString(),
+                                          width: 52,
+                                          height: 52,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) => const SizedBox(
+                                            width: 52,
+                                            height: 52,
+                                            child: Icon(Icons.image_not_supported_outlined),
+                                          ),
+                                        ),
+                                      ),
                                 title: Text(offer.title,
                                     maxLines: 2, overflow: TextOverflow.ellipsis),
                                 subtitle: Text(
                                   '${offer.merchant} · 상품 ${won(offer.price)} + 배송 ${won(offer.shipping!)}\\n'
+                                  '${offer.source} · ${offer.updatedAt.toLocal().toString().substring(0, 16)}\\n'
                                   '${offer.isAffiliateLink ? '제휴 추적 링크' : '일반 링크 · 수익 추적 안 됨'}',
-                                  style: const TextStyle(fontSize: 11),
+                                  style: const TextStyle(fontSize: 10),
                                 ),
                                 trailing: Text(
                                   won(offer.totalPrice!),
