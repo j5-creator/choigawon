@@ -8,7 +8,7 @@ Cloudflare Worker 기반의 제휴 쇼핑몰 상품 검색 API입니다. 상품 
 - Add `ADPICK_API_KEY` as a Cloudflare Worker secret only after registering the app as a promotional channel and confirming API permission and terms with ADPICK.
 - ADPICK links use `link.adpick.co.kr` and are returned per product. The user's Coupang affiliate URL is not automatically applied to products sold by other malls.
 - The current response does not include verified shipping fees or exact option identifiers. UI must label the price as indicative and ask users to confirm the final amount on the merchant page.
-- The ADPICK API search endpoint is limited to 10 requests/minute; this Worker applies a stricter global quota of 10 searches/hour as a safety cap.
+- The ADPICK API search endpoint is limited to 10 requests/minute; this Worker applies a global 10-search rolling-minute cap. Coupang Partners search remains limited to 10 calls/hour.
 
 
 ## Routes
