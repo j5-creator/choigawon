@@ -16,7 +16,7 @@ PriceOffer offer({
     model: model,
     price: price,
     shipping: shipping,
-    totalPrice: total,
+    totalPrice: total ?? (shipping == null ? null : price + shipping),
     merchant: '판매처',
     productUrl: Uri.parse('https://www.coupang.com/item/$id'),
     affiliateUrl: null,
