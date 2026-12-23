@@ -1,9 +1,10 @@
-const json = (data, status = 200) =>
+const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      ...headers,
     },
   });
 
@@ -28,8 +29,7 @@ function coupangSignedDate(now = new Date()) {
 
 async function coupangAuthorization(method, url, accessKey, secretKey, now = new Date()) {
   const signedDate = coupangSignedDate(now);
-  const pathAndQuery = url.pathname + url.search;
-  const message = signedDate + method.toUpperCase() + pathAndQuery;
+  const message = signedDate + method.toUpperCase() + url.pathname + url.search;
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secretKey),
@@ -37,20 +37,15 @@ async function coupangAuthorization(method, url, accessKey, secretKey, now = new
     false,
     ["sign"],
   );
-  const signature = hex(await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(message),
-  ));
+  const signature = hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
   return `CEA algorithm=HmacSHA256,access-key=${accessKey},signed-date=${signedDate},signature=${signature}`;
 }
 
-function validOffer(item) {
+function validCoupangProduct(item) {
   if (!item || typeof item !== "object") return false;
-  if (typeof item.id !== "string" || !item.id.trim()) return false;
-  if (typeof item.title !== "string" || !item.title.trim()) return false;
-  if (!Number.isSafeInteger(item.price) || item.price < 0) return false;
-  if (!Number.isSafeInteger(item.shipping) || item.shipping < 0) return false;
+  if (item.productId === undefined || item.productId === null) return false;
+  if (typeof item.productName !== "string" || !item.productName.trim()) return false;
+  if (!Number.isSafeInteger(item.productPrice) || item.productPrice < 0) return false;
   try {
     return new URL(item.productUrl).protocol === "https:";
   } catch {
@@ -58,102 +53,113 @@ function validOffer(item) {
   }
 }
 
+async function searchCoupang(query, env) {
+  const endpoint = env.COUPANG_SEARCH_URL ||
+    "https://api-gateway.coupang.com/v2/providers/affiliate_open_api/apis/openapi/products/search";
+  const upstreamUrl = new URL(endpoint);
+  if (upstreamUrl.protocol !== "https:") throw new Error("HTTPS required");
+  upstreamUrl.searchParams.set("keyword", query);
+  upstreamUrl.searchParams.set("limit", "10");
+
+  const headers = {
+    accept: "application/json",
+    Authorization: await coupangAuthorization(
+      "GET",
+      upstreamUrl,
+      env.COUPANG_ACCESS_KEY,
+      env.COUPANG_SECRET_KEY,
+    ),
+  };
+  const upstream = await fetch(upstreamUrl.toString(), {
+    headers,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!upstream.ok) {
+    return json({ error: "provider_error", providerStatus: upstream.status, items: [] }, 502);
+  }
+
+  let payload;
+  try {
+    payload = await upstream.json();
+  } catch {
+    return json({ error: "invalid_provider_response", items: [] }, 502);
+  }
+  if (payload.rCode !== "0") {
+    return json({
+      error: "provider_error",
+      message: typeof payload.rMessage === "string" ? payload.rMessage : "쿠팡 검색 API 오류",
+      items: [],
+    }, 502);
+  }
+  const rawItems = payload?.data?.productData;
+  if (!Array.isArray(rawItems)) {
+    return json({ error: "invalid_provider_schema", items: [] }, 502);
+  }
+
+  const items = rawItems.filter(validCoupangProduct).map((item) => {
+    const shippingKnown = item.isFreeShipping === true;
+    const shipping = shippingKnown ? 0 : null;
+    return {
+      id: String(item.productId),
+      title: item.productName,
+      model: "",
+      price: item.productPrice,
+      shipping,
+      totalPrice: shippingKnown ? item.productPrice : null,
+      shippingKnown,
+      merchant: "쿠팡",
+      productUrl: item.productUrl,
+      source: "쿠팡 파트너스 API",
+      updatedAt: new Date().toISOString(),
+      isRocket: item.isRocket === true,
+      isFreeShipping: item.isFreeShipping === true,
+      imageUrl: typeof item.productImage === "string" ? item.productImage : null,
+    };
+  });
+
+  return json(
+    { query, count: items.length, items },
+    200,
+    { "cache-control": "public, max-age=0, s-maxage=3600" },
+  );
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method !== "GET") {
-      return json({ error: "method_not_allowed" }, 405);
-    }
+    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
     if (url.pathname === "/health") {
-      return json({ status: "ok", service: "choigawon-api", version: 1 });
+      return json({ status: "ok", service: "choigawon-api", version: 2 });
     }
-    if (url.pathname !== "/v1/search") {
-      return json({ error: "not_found" }, 404);
-    }
+    if (url.pathname !== "/v1/search") return json({ error: "not_found" }, 404);
 
     const query = (url.searchParams.get("q") || "").trim();
     if (query.length < 2 || query.length > 100) {
       return json({ error: "invalid_query", message: "검색어는 2~100자여야 합니다." }, 400);
     }
-
-    const mode = env.UPSTREAM_AUTH_MODE || "bearer";
-    const hasCredentials = mode === "coupang_partners_hmac"
-      ? Boolean(env.COUPANG_ACCESS_KEY && env.COUPANG_SECRET_KEY)
-      : Boolean(env.UPSTREAM_API_KEY);
-    if (!env.UPSTREAM_SEARCH_URL || !hasCredentials) {
+    if (!env.COUPANG_ACCESS_KEY || !env.COUPANG_SECRET_KEY) {
       return json({
         error: "provider_not_configured",
-        message: "실제 상품 데이터 제공처가 아직 연결되지 않았습니다.",
+        message: "쿠팡 파트너스 API 인증 정보가 아직 연결되지 않았습니다.",
         items: [],
       }, 503);
     }
 
-    let upstreamUrl;
-    try {
-      upstreamUrl = new URL(env.UPSTREAM_SEARCH_URL);
-      if (upstreamUrl.protocol !== "https:") throw new Error("HTTPS required");
-      // Keep the provider's query parameter configurable; Coupang adapters may
-      // require a different parameter name than generic search providers.
-      upstreamUrl.searchParams.set(env.UPSTREAM_QUERY_PARAM || "q", query);
-    } catch {
-      return json({ error: "invalid_provider_configuration" }, 500);
-    }
+    // Coupang Partners Search API has a strict hourly quota. Cache identical
+    // keyword searches at the edge for one hour to avoid wasting search calls.
+    const cacheKey = new Request(new URL(`/v1/search?q=${encodeURIComponent(query)}`, url.origin));
+    const cache = caches.default;
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
 
-    let headers = { accept: "application/json" };
-    if (mode === "coupang_partners_hmac") {
-      headers.Authorization = await coupangAuthorization(
-        "GET",
-        upstreamUrl,
-        env.COUPANG_ACCESS_KEY,
-        env.COUPANG_SECRET_KEY,
-      );
-    } else {
-      headers[env.UPSTREAM_AUTH_HEADER || "Authorization"] =
-        (env.UPSTREAM_AUTH_PREFIX ?? "Bearer ") + env.UPSTREAM_API_KEY;
-    }
-
-    let upstream;
     try {
-      upstream = await fetch(upstreamUrl.toString(), {
-        headers,
-        signal: AbortSignal.timeout(8000),
-      });
+      const response = await searchCoupang(query, env);
+      if (response.status === 200) {
+        await cache.put(cacheKey, response.clone());
+      }
+      return response;
     } catch {
       return json({ error: "provider_unavailable", items: [] }, 502);
     }
-    if (!upstream.ok) {
-      return json({ error: "provider_error", providerStatus: upstream.status, items: [] }, 502);
-    }
-
-    let payload;
-    try {
-      payload = await upstream.json();
-    } catch {
-      return json({ error: "invalid_provider_response", items: [] }, 502);
-    }
-
-    // Provider-specific response mapping must produce this normalized shape.
-    const rawItems = Array.isArray(payload) ? payload : payload.items;
-    if (!Array.isArray(rawItems)) {
-      return json({ error: "invalid_provider_schema", items: [] }, 502);
-    }
-    const items = rawItems
-      .filter(validOffer)
-      .slice(0, 50)
-      .map((item) => ({
-        id: item.id,
-        title: item.title,
-        model: typeof item.model === "string" ? item.model : "",
-        price: item.price,
-        shipping: item.shipping,
-        totalPrice: item.price + item.shipping,
-        merchant: typeof item.merchant === "string" ? item.merchant : "판매처 정보 없음",
-        productUrl: item.productUrl,
-        source: typeof item.source === "string" ? item.source : "제휴 데이터",
-        updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : new Date().toISOString(),
-      }))
-      .sort((a, b) => a.totalPrice - b.totalPrice);
-
-    return json({ query, count: items.length, items });
   },
 };
