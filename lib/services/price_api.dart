@@ -1,0 +1,115 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+class PriceOffer {
+  const PriceOffer({
+    required this.id,
+    required this.title,
+    required this.model,
+    required this.price,
+    required this.shipping,
+    required this.totalPrice,
+    required this.merchant,
+    required this.productUrl,
+    required this.source,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String title;
+  final String model;
+  final int price;
+  final int shipping;
+  final int totalPrice;
+  final String merchant;
+  final Uri productUrl;
+  final String source;
+  final DateTime updatedAt;
+
+  factory PriceOffer.fromJson(Map<String, dynamic> json) {
+    final productUrl = Uri.parse(json['productUrl'] as String);
+    if (productUrl.scheme != 'https') {
+      throw const FormatException('상품 링크는 HTTPS여야 합니다.');
+    }
+    final price = json['price'] as int;
+    final shipping = json['shipping'] as int;
+    final total = json['totalPrice'] as int;
+    if (price < 0 || shipping < 0 || total != price + shipping) {
+      throw const FormatException('상품 가격 정보가 올바르지 않습니다.');
+    }
+    return PriceOffer(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      model: (json['model'] as String?) ?? '',
+      price: price,
+      shipping: shipping,
+      totalPrice: total,
+      merchant: (json['merchant'] as String?) ?? '',
+      productUrl: productUrl,
+      source: (json['source'] as String?) ?? '',
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+    );
+  }
+}
+
+class PriceSearchException implements Exception {
+  const PriceSearchException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class PriceApi {
+  PriceApi({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = (baseUrl ??
+                const String.fromEnvironment('API_BASE_URL'))
+            .trim();
+
+  final http.Client _client;
+  final String _baseUrl;
+
+  bool get isConfigured => _baseUrl.startsWith('https://');
+
+  Future<List<PriceOffer>> search(String query) async {
+    if (!isConfigured) {
+      throw const PriceSearchException('실제 가격 검색 서버가 아직 연결되지 않았습니다.');
+    }
+    final uri = Uri.parse(_baseUrl).resolve('/v1/search').replace(
+      queryParameters: {'q': query.trim()},
+    );
+    final response = await _client
+        .get(uri, headers: {'accept': 'application/json'})
+        .timeout(const Duration(seconds: 10));
+
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw const PriceSearchException('가격 서버 응답을 읽을 수 없습니다.');
+    }
+
+    if (response.statusCode == 503 &&
+        body['error'] == 'provider_not_configured') {
+      throw PriceSearchException(
+        (body['message'] as String?) ?? '상품 데이터 제공처가 연결되지 않았습니다.',
+      );
+    }
+    if (response.statusCode != 200) {
+      throw PriceSearchException(
+        (body['message'] as String?) ?? '가격 검색에 실패했습니다. 잠시 후 다시 시도해주세요.',
+      );
+    }
+
+    final rawItems = body['items'] as List<dynamic>;
+    final offers = rawItems
+        .map((item) => PriceOffer.fromJson(item as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.totalPrice.compareTo(b.totalPrice));
+    return offers;
+  }
+
+  void close() => _client.close();
+}
