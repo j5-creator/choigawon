@@ -127,7 +127,7 @@ async function createAffiliateLinks(items, env) {
   if (sourceUrls.length === 0) return items;
 
   // Keep deeplink calls under an independent rolling-hour budget.
-  const quota = await consumeQuota(env, "deeplink", 10);
+  const quota = await consumeQuota(env, "deeplink", 100);
   if (!quota.allowed) return items;
 
   const endpoint = new URL(
