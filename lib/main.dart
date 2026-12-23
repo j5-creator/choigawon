@@ -250,6 +250,14 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 ],
               ),
             ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(18, 0, 18, 8),
+              child: Text(
+                '최저가ON은 제휴 링크를 통해 구매가 발생하면 일정액의 수수료를 제공받을 수 있습니다.',
+                style: TextStyle(fontSize: 10, color: Colors.black54),
+                textAlign: TextAlign.center,
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: SizedBox(
