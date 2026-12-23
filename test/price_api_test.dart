@@ -146,24 +146,23 @@ void main() {
       throwsFormatException,
     );
   });
+  test('health check distinguishes a live server from missing provider credentials', () async {
+    final api = PriceApi(
+      baseUrl: '',
+      client: MockClient((_) async => http.Response(
+        '{"status":"ok","service":"choigawon-api","version":7,"providerConfigured":false}',
+        200,
+      )),
+    );
+    await expectLater(
+      api.checkHealth(baseUrl: 'https://api.example.workers.dev'),
+      throwsA(isA<PriceSearchException>().having(
+        (error) => error.message,
+        'message',
+        contains('쿠팡 파트너스 인증정보'),
+      )),
+    );
+    api.close();
+  });
+
 }
-
-
-test('health check distinguishes a live server from missing provider credentials', async () => {
-  const api = new PriceApi(
-    baseUrl: '',
-    client: MockClient((_) async => http.Response(
-      '{"status":"ok","service":"choigawon-api","version":7,"providerConfigured":false}',
-      200,
-    )),
-  );
-  await expectLater(
-    api.checkHealth(baseUrl: 'https://api.example.workers.dev'),
-    throwsA(isA<PriceSearchException>().having(
-      (error) => error.message,
-      'message',
-      contains('쿠팡 파트너스 인증정보'),
-    )),
-  );
-  api.close();
-});
