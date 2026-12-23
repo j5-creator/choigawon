@@ -49,6 +49,7 @@ jobs:
   build-android:
     needs: [validate, worker-tests]
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -65,7 +66,7 @@ jobs:
       - name: Generate Android platform scaffolding
         run: flutter create --platforms=android --org=kr.co --project-name=choigawon .
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
