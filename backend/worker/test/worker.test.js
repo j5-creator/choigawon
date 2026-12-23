@@ -34,6 +34,15 @@ test("short search queries are rejected", async () => {
   assert.equal((await response.json()).error, "invalid_query");
 });
 
+test("search queries longer than 100 characters are rejected", async () => {
+  const query = "x".repeat(101);
+  const response = await worker.fetch(
+    new Request(`https://api.example/v1/search?q=${query}`), env,
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_query");
+});
+
 test("missing provider credentials never return mock products", async () => {
   const response = await worker.fetch(
     new Request("https://api.example/v1/search?q=wireless%20headphones"), env,
