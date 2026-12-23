@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'services/price_api.dart';
+import 'services/product_matcher.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -160,6 +161,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   @override
   Widget build(BuildContext context) {
     final items = visibleProducts;
+    final matchedLiveGroups = const ProductMatcher().groupExactMatches(liveOffers);
+    final unmatchedLiveCount = liveOffers.length -
+        matchedLiveGroups.fold<int>(0, (sum, group) => sum + group.offers.length);
     return Scaffold(
       appBar: AppBar(
         title: const Text('최저가ON', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -266,60 +270,109 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                     const Text('쿠팡 파트너스 검색 결과',
                         style: TextStyle(fontWeight: FontWeight.w800)),
                     const Text(
-                      '쿠팡 검색 결과이며 타 쇼핑몰 가격 비교가 아닙니다. 배송비 미확인 상품은 총액 순위에서 제외됩니다.',
+                      '모델번호와 옵션이 확인되는 상품만 같은 그룹으로 묶습니다. 배송비 미확인 상품은 최저가 순위에서 제외됩니다.',
                       style: TextStyle(fontSize: 11, color: Colors.black54),
                     ),
-                    const SizedBox(height: 6),
-                    ...liveOffers.map((offer) => Card(
-                      color: Colors.white,
-                      child: ListTile(
-                        title: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(
-                          '${offer.merchant} · ${offer.source} · 갱신 ${offer.updatedAt.toLocal()}\\n'
-                          '${won(offer.price)} + 배송 ${offer.shippingKnown ? won(offer.shipping!) : '확인 필요'}\\n'
-                          '${offer.isAffiliateLink ? '제휴 추적 링크 연결됨' : '일반 상품 링크 · 수수료 추적 안 됨'}',
-                          style: const TextStyle(fontSize: 11),
+                    const SizedBox(height: 8),
+                    if (matchedLiveGroups.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Text('정확한 모델번호를 확인할 수 있는 상품이 없습니다. 유사 상품을 임의로 묶지 않았습니다.'),
                         ),
-                        isThreeLine: true,
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              tooltip: favorites.contains(offer.id) ? '관심상품 해제' : '관심상품 저장',
-                              onPressed: () => toggleFavorite(offer.id),
-                              icon: Icon(
-                                favorites.contains(offer.id) ? Icons.favorite : Icons.favorite_border,
-                                color: favorites.contains(offer.id) ? Colors.red : Colors.black45,
-                              ),
-                            ),
-                            if (offer.totalPrice != null)
-                              Text(won(offer.totalPrice!),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))
-                            else
-                              const Text('총액 미확인',
-                                  style: TextStyle(fontSize: 10, color: Colors.orange)),
-                          ],
-                        ),
-                        onTap: () async {
-                          final destination = offer.affiliateUrl ?? offer.productUrl;
-                          final launched = await launchUrl(
-                            destination,
-                            mode: LaunchMode.externalApplication,
-                          );
-                          if (!launched && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('상품 페이지를 열 수 없습니다.')),
-                            );
-                          } else if (launched && !offer.isAffiliateLink && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('일반 상품 링크로 열렸습니다. 제휴 수익은 추적되지 않습니다.')),
-                            );
-                          }
-                        },
                       ),
-                    )),
+                    ...matchedLiveGroups.map((group) {
+                      final ranked = group.rankedOffers;
+                      final unknownShipping = group.shippingUnknownOffers;
+                      return Card(
+                        color: Colors.white,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '모델 ${group.identity.modelKey}',
+                                      style: const TextStyle(fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                  if (ranked.isNotEmpty)
+                                    Text(
+                                      '최저 ${won(ranked.first.totalPrice!)}',
+                                      style: const TextStyle(
+                                        color: Color(0xFF2457E6),
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ...ranked.map((offer) => ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                title: Text(offer.title,
+                                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                                subtitle: Text(
+                                  '${offer.merchant} · 상품 ${won(offer.price)} + 배송 ${won(offer.shipping!)}\\n'
+                                  '${offer.isAffiliateLink ? '제휴 추적 링크' : '일반 링크 · 수익 추적 안 됨'}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                trailing: Text(
+                                  won(offer.totalPrice!),
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                                onTap: () async {
+                                  final destination = offer.affiliateUrl ?? offer.productUrl;
+                                  final launched = await launchUrl(
+                                    destination,
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                  if (!launched && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('상품 페이지를 열 수 없습니다.')),
+                                    );
+                                  }
+                                },
+                              )),
+                              if (unknownShipping.isNotEmpty) ...[
+                                const Divider(),
+                                const Text('배송비 확인 필요 · 최저가 순위 제외',
+                                    style: TextStyle(
+                                      color: Colors.orange,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    )),
+                                ...unknownShipping.map((offer) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: Text(offer.title,
+                                      maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  subtitle: Text('${offer.merchant} · 상품 ${won(offer.price)}'),
+                                  trailing: const Text('총액 미확인',
+                                      style: TextStyle(fontSize: 10, color: Colors.orange)),
+                                  onTap: () async {
+                                    final destination = offer.affiliateUrl ?? offer.productUrl;
+                                    await launchUrl(destination,
+                                        mode: LaunchMode.externalApplication);
+                                  },
+                                )),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                    if (unmatchedLiveCount > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          '모델 식별 불가 상품 $unmatchedLiveCount개는 오매칭 방지를 위해 가격 비교에서 제외했습니다.',
+                          style: const TextStyle(fontSize: 11, color: Colors.black54),
+                        ),
+                      ),
                   ],
                 ),
               ),
