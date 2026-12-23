@@ -54,7 +54,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android platform scaffolding
-        run: flutter create --platforms=android --project-name=choigawon .
+        run: flutter create --platforms=android --org=kr.co.choigawon --project-name=choigawon .
       - name: Build release APK
         run: flutter build apk --release
       - name: Upload APK artifact
