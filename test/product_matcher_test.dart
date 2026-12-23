@@ -24,6 +24,7 @@ PriceOffer offer({
     source: 'test',
     updatedAt: DateTime.utc(2026, 12, 24),
     shippingKnown: shipping != null,
+    imageUrl: null,
   );
 }
 
