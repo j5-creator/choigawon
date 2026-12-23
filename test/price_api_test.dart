@@ -159,7 +159,7 @@ void main() {
       throwsA(isA<PriceSearchException>().having(
         (error) => error.message,
         'message',
-        contains('쿠팡 파트너스 인증정보'),
+        contains('상품검색 제휴 데이터 제공처'),
       )),
     );
     api.close();
