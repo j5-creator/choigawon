@@ -20,7 +20,19 @@ void main() {
         'productUrl': productUrl,
         'source': '테스트 제공처',
         'updatedAt': '2026-12-24T00:00:00Z',
+        'imageUrl': 'https://thumbnail.coupangcdn.com/test.jpg',
       };
+
+  test('허용된 쿠팡 CDN 이미지 주소를 읽는다', () {
+    final item = PriceOffer.fromJson(offer());
+    expect(item.imageUrl?.host, 'thumbnail.coupangcdn.com');
+  });
+
+  test('외부 이미지 호스트는 표시하지 않는다', () {
+    final data = offer()..['imageUrl'] = 'https://coupangcdn.com.attacker.example/fake.jpg';
+    final item = PriceOffer.fromJson(data);
+    expect(item.imageUrl, isNull);
+  });
 
   test('배송비 포함 합계가 일치하는 상품을 읽는다', () {
     final item = PriceOffer.fromJson(offer());
