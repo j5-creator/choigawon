@@ -337,7 +337,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             const Padding(
               padding: EdgeInsets.fromLTRB(18, 0, 18, 8),
               child: Text(
-                '최저가ON은 제휴 링크를 통해 구매가 발생하면 일정액의 수수료를 제공받을 수 있습니다.',
+                '이 앱은 쿠팡 파트너스 활동을 통해 일정액의 수수료를 제공받을 수 있습니다.',
                 style: TextStyle(fontSize: 10, color: Colors.black54),
                 textAlign: TextAlign.center,
               ),
