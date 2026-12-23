@@ -4,8 +4,9 @@ import 'package:choigawon/services/price_api.dart';
 void main() {
   Map<String, dynamic> offer({
     int price = 100000,
-    int shipping = 3000,
-    int totalPrice = 103000,
+    int? shipping = 3000,
+    int? totalPrice = 103000,
+    bool shippingKnown = true,
     String productUrl = 'https://shop.example/product/1',
   }) => {
         'id': 'item-1',
@@ -14,6 +15,7 @@ void main() {
         'price': price,
         'shipping': shipping,
         'totalPrice': totalPrice,
+        'shippingKnown': shippingKnown,
         'merchant': '테스트 판매처',
         'productUrl': productUrl,
         'source': '테스트 제공처',
@@ -23,12 +25,31 @@ void main() {
   test('배송비 포함 합계가 일치하는 상품을 읽는다', () {
     final item = PriceOffer.fromJson(offer());
     expect(item.totalPrice, 103000);
+    expect(item.shippingKnown, isTrue);
     expect(item.productUrl.scheme, 'https');
   });
 
   test('배송비 합계가 틀리면 거부한다', () {
     expect(
       () => PriceOffer.fromJson(offer(totalPrice: 100000)),
+      throwsFormatException,
+    );
+  });
+
+  test('배송비를 모르면 총액을 계산하지 않는다', () {
+    final item = PriceOffer.fromJson(
+      offer(shipping: null, totalPrice: null, shippingKnown: false),
+    );
+    expect(item.shipping, isNull);
+    expect(item.totalPrice, isNull);
+    expect(item.shippingKnown, isFalse);
+  });
+
+  test('배송비 미확인인데 임의의 총액이 있으면 거부한다', () {
+    expect(
+      () => PriceOffer.fromJson(
+        offer(shipping: null, totalPrice: 100000, shippingKnown: false),
+      ),
       throwsFormatException,
     );
   });
