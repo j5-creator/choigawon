@@ -35,6 +35,22 @@ void main() {
     expect(restored.updatedAt, original.updatedAt);
   });
 
+
+  test('HTTPS Worker 주소를 설정할 수 있다', () {
+    final api = PriceApi(baseUrl: '');
+    api.setBaseUrl('https://choigawon-api.example.workers.dev');
+    expect(api.isConfigured, isTrue);
+    api.close();
+  });
+
+  test('HTTP 또는 호스트가 없는 API 주소는 거부한다', () {
+    final api = PriceApi(baseUrl: '');
+    expect(() => api.setBaseUrl('http://example.com'), throwsFormatException);
+    expect(() => api.setBaseUrl('https:///missing-host'), throwsFormatException);
+    expect(api.isConfigured, isFalse);
+    api.close();
+  });
+
   test('허용된 쿠팡 CDN 이미지 주소를 읽는다', () {
     final item = PriceOffer.fromJson(offer());
     expect(item.imageUrl?.host, 'thumbnail.coupangcdn.com');
