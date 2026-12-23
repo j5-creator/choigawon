@@ -107,7 +107,7 @@ test("Coupang search maps product data and never invents shipping", async () => 
       "/v2/providers/affiliate_open_api/apis/openapi/products/search");
     assert.equal(requestedUrls[1].pathname,
       "/v2/providers/affiliate_open_api/apis/openapi/v1/deeplink");
-    assert.equal(requestedUrl.searchParams.get("keyword"), "Exact model");
+    assert.equal(requestedUrls[0].searchParams.get("keyword"), "Exact model");
     assert.ok(authorization.includes(",signed-date="));
     assert.match(authorization, /signature=[a-f0-9]{64}$/);
 
