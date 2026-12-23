@@ -126,9 +126,6 @@ async function createAffiliateLinks(items, env) {
   const sourceUrls = items.map((item) => item.productUrl);
   if (sourceUrls.length === 0) return items;
 
-  const quota = await consumeQuota(env, "deeplink", 100);
-  if (!quota.allowed) return items;
-
   const endpoint = new URL(
     "https://api-gateway.coupang.com/v2/providers/affiliate_open_api/apis/openapi/v1/deeplink",
   );
