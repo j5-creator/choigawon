@@ -77,7 +77,19 @@ test("Coupang search maps product data and never invents shipping", async () => 
   try {
     const response = await worker.fetch(
       new Request("https://api.example/v1/search?q=Exact%20model"),
-      { COUPANG_ACCESS_KEY: "test-access", COUPANG_SECRET_KEY: "test-secret" },
+      {
+        COUPANG_ACCESS_KEY: "test-access",
+        COUPANG_SECRET_KEY: "test-secret",
+        COUPANG_LIMITER: {
+          idFromName: () => "global",
+          get: () => ({
+            fetch: async () => new Response(
+              JSON.stringify({ allowed: true, remaining: 9 }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            ),
+          }),
+        },
+      },
     );
     assert.equal(response.status, 200);
     assert.equal(requestedUrl.pathname,
