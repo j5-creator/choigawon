@@ -136,11 +136,11 @@ test("global limiter allows at most ten searches in a rolling hour", async () =>
   };
   const limiter = new (await import("../src/index.js")).CoupangSearchLimiter(state);
   for (let i = 0; i < 10; i++) {
-    const response = await limiter.fetch();
+    const response = await limiter.fetch(new Request("https://limiter.internal/consume?bucket=search&limit=10"));
     assert.equal(response.status, 200);
     assert.equal((await response.json()).allowed, true);
   }
-  const blocked = await limiter.fetch();
+  const blocked = await limiter.fetch(new Request("https://limiter.internal/consume?bucket=search&limit=10"));
   assert.equal(blocked.status, 429);
   const body = await blocked.json();
   assert.equal(body.allowed, false);
