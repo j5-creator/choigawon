@@ -92,14 +92,18 @@ function normalizeCoupangProduct(item) {
     return null;
   }
 
+  const freeShipping = item.isFreeShipping === true;
+
   return {
     id: String(item.productId),
     title: item.productName.trim(),
     model: "",
     price: item.productPrice,
-    shipping: null,
-    totalPrice: null,
-    shippingKnown: false,
+    // Only an explicit free-shipping flag confirms zero shipping cost.
+    // All other cases remain unknown until a reliable shipping quote exists.
+    shipping: freeShipping ? 0 : null,
+    totalPrice: freeShipping ? item.productPrice : null,
+    shippingKnown: freeShipping,
     merchant: "쿠팡",
     productUrl: productUrl.toString(),
     affiliateUrl: null,
@@ -184,22 +188,10 @@ async function createAffiliateLinks(items, env) {
     }
   }
 
-  // If the provider omits originalUrl, only use a one-to-one ordered response.
-  const orderedLinks = payload.data.length === items.length
-    ? payload.data.map((entry) => {
-        try {
-          const value = new URL(entry.shortenUrl);
-          return value.protocol === "https:" &&
-            /(^|\.)link\.coupang\.com$/i.test(value.hostname)
-            ? value.toString() : null;
-        } catch {
-          return null;
-        }
-      })
-    : [];
-
-  return items.map((item, index) => {
-    const affiliateUrl = linksByOriginal.get(item.productUrl) || orderedLinks[index] || null;
+  // Never infer affiliate-link ownership from response order.
+  // Only an exact originalUrl match can be attached to a product.
+  return items.map((item) => {
+    const affiliateUrl = linksByOriginal.get(item.productUrl) || null;
     return {
       ...item,
       affiliateUrl,
