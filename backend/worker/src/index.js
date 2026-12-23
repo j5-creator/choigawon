@@ -8,35 +8,43 @@ const json = (data, status = 200, headers = {}) =>
     },
   });
 
-const SEARCH_LIMIT = 10;
-const WINDOW_MS = 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 export class CoupangSearchLimiter {
   constructor(state) {
     this.state = state;
   }
 
-  async fetch() {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const bucket = url.searchParams.get("bucket") || "search";
+    const limit = Number(url.searchParams.get("limit") || 10);
+    if (!["search", "deeplink"].includes(bucket) ||
+        !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      return json({ allowed: false, error: "invalid_limiter_request" }, 400);
+    }
+
+    const key = `timestamps:${bucket}`;
     const now = Date.now();
     let result;
     await this.state.storage.transaction(async (txn) => {
-      const previous = (await txn.get("search_timestamps")) || [];
+      const previous = (await txn.get(key)) || [];
       const recent = previous.filter((stamp) =>
-        Number.isFinite(stamp) && now - stamp < WINDOW_MS
+        Number.isFinite(stamp) && now - stamp < HOUR_MS
       );
-      if (recent.length >= SEARCH_LIMIT) {
+      if (recent.length >= limit) {
         result = {
           allowed: false,
           retryAfterSeconds: Math.max(
-            1, Math.ceil((recent[0] + WINDOW_MS - now) / 1000),
+            1, Math.ceil((recent[0] + HOUR_MS - now) / 1000),
           ),
         };
-        await txn.put("search_timestamps", recent);
+        await txn.put(key, recent);
         return;
       }
       recent.push(now);
-      await txn.put("search_timestamps", recent);
-      result = { allowed: true, remaining: SEARCH_LIMIT - recent.length };
+      await txn.put(key, recent);
+      result = { allowed: true, remaining: limit - recent.length };
     });
     return json(result, result.allowed ? 200 : 429);
   }
@@ -78,7 +86,8 @@ function normalizeCoupangProduct(item) {
   let productUrl;
   try {
     productUrl = new URL(item.productUrl);
-    if (productUrl.protocol !== "https:") return null;
+    if (productUrl.protocol !== "https:" ||
+        !/(^|\\.)coupang\\.com$/i.test(productUrl.hostname)) return null;
   } catch {
     return null;
   }
@@ -93,11 +102,97 @@ function normalizeCoupangProduct(item) {
     shippingKnown: false,
     merchant: "쿠팡",
     productUrl: productUrl.toString(),
+    affiliateUrl: null,
+    isAffiliateLink: false,
     source: "쿠팡 파트너스 API",
     updatedAt: new Date().toISOString(),
     imageUrl: typeof item.productImage === "string" ? item.productImage : null,
     isRocket: item.isRocket === true,
   };
+}
+
+async function consumeQuota(env, bucket, limit) {
+  if (!env.COUPANG_LIMITER) return { allowed: false, error: "limiter_missing" };
+  const id = env.COUPANG_LIMITER.idFromName("global-coupang-partners");
+  const stub = env.COUPANG_LIMITER.get(id);
+  const response = await stub.fetch(
+    `https://limiter.internal/consume?bucket=${bucket}&limit=${limit}`,
+  );
+  const data = await response.json();
+  return response.ok ? data : { allowed: false, ...data };
+}
+
+async function createAffiliateLinks(items, env) {
+  const sourceUrls = items.map((item) => item.productUrl);
+  if (sourceUrls.length === 0) return items;
+
+  const quota = await consumeQuota(env, "deeplink", 100);
+  if (!quota.allowed) return items;
+
+  const endpoint = new URL(
+    "https://api-gateway.coupang.com/v2/providers/affiliate_open_api/apis/openapi/v1/deeplink",
+  );
+  const response = await fetch(endpoint.toString(), {
+    method: "POST",
+    headers: {
+      Authorization: await coupangAuthorization(
+        "POST", endpoint, env.COUPANG_ACCESS_KEY, env.COUPANG_SECRET_KEY,
+      ),
+      "Content-Type": "application/json;charset=UTF-8",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ coupangUrls: sourceUrls }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) return items;
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    return items;
+  }
+  if (String(payload?.rCode ?? "0") !== "0" || !Array.isArray(payload?.data)) {
+    return items;
+  }
+
+  const linksByOriginal = new Map();
+  for (const link of payload.data) {
+    if (typeof link?.shortenUrl !== "string") continue;
+    try {
+      const shortUrl = new URL(link.shortenUrl);
+      if (shortUrl.protocol !== "https:" ||
+          !/(^|\\.)link\\.coupang\\.com$/i.test(shortUrl.hostname)) continue;
+      if (typeof link.originalUrl === "string") {
+        linksByOriginal.set(link.originalUrl, shortUrl.toString());
+      }
+    } catch {
+      // Ignore malformed provider URLs.
+    }
+  }
+
+  // If the provider omits originalUrl, only use a one-to-one ordered response.
+  const orderedLinks = payload.data.length === items.length
+    ? payload.data.map((entry) => {
+        try {
+          const value = new URL(entry.shortenUrl);
+          return value.protocol === "https:" &&
+            /(^|\\.)link\\.coupang\\.com$/i.test(value.hostname)
+            ? value.toString() : null;
+        } catch {
+          return null;
+        }
+      })
+    : [];
+
+  return items.map((item, index) => {
+    const affiliateUrl = linksByOriginal.get(item.productUrl) || orderedLinks[index] || null;
+    return {
+      ...item,
+      affiliateUrl,
+      isAffiliateLink: affiliateUrl !== null,
+    };
+  });
 }
 
 async function searchCoupang(query, env) {
@@ -143,7 +238,8 @@ async function searchCoupang(query, env) {
     return json({ error: "invalid_provider_schema", items: [] }, 502);
   }
 
-  const items = rawItems.map(normalizeCoupangProduct).filter(Boolean);
+  const products = rawItems.map(normalizeCoupangProduct).filter(Boolean);
+  const items = await createAffiliateLinks(products, env);
   return json({ query, count: items.length, items }, 200, {
     "cache-control": "public, max-age=0, s-maxage=3600",
   });
@@ -152,11 +248,11 @@ async function searchCoupang(query, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
-    if (url.pathname === "/health") {
-      return json({ status: "ok", service: "choigawon-api", version: 5 });
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({ status: "ok", service: "choigawon-api", version: 6 });
     }
     if (url.pathname !== "/v1/search") return json({ error: "not_found" }, 404);
+    if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
 
     const query = (url.searchParams.get("q") || "").trim();
     if (query.length < 2 || query.length > 100) {
@@ -177,20 +273,9 @@ export default {
     const cached = await caches.default.match(cacheKey);
     if (cached) return cached;
 
-    if (!env.COUPANG_LIMITER) {
-      return json({
-        error: "rate_limiter_not_configured",
-        message: "검색 API 호출 한도 보호 장치가 설정되지 않았습니다.",
-        items: [],
-      }, 503);
-    }
-
     try {
-      const limiterId = env.COUPANG_LIMITER.idFromName("global-coupang-search");
-      const limiter = env.COUPANG_LIMITER.get(limiterId);
-      const quotaResponse = await limiter.fetch("https://limiter.internal/consume");
-      const quota = await quotaResponse.json();
-      if (!quotaResponse.ok || quota.allowed !== true) {
+      const quota = await consumeQuota(env, "search", 10);
+      if (!quota.allowed) {
         return json({
           error: "search_quota_reached",
           message: "쿠팡 검색 API의 시간당 호출 한도에 도달했습니다. 잠시 후 다시 시도해주세요.",
