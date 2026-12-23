@@ -41,3 +41,25 @@ jobs:
           node-version: 22
       - name: Run Worker tests
         run: npm test
+
+  build-android:
+    needs: [validate, worker-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android platform scaffolding
+        run: flutter create --platforms=android --project-name=choigawon .
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: choigawon-android-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
