@@ -336,8 +336,8 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                 title: Text(offer.title,
                                     maxLines: 2, overflow: TextOverflow.ellipsis),
                                 subtitle: Text(
-                                  '${offer.merchant} · 상품 ${won(offer.price)} + 배송 ${won(offer.shipping!)}\\n'
-                                  '${offer.source} · ${offer.updatedAt.toLocal().toString().substring(0, 16)}\\n'
+                                  '${offer.merchant} · 상품 ${won(offer.price)} + 배송 ${won(offer.shipping!)}\n'
+                                  '${offer.source} · ${offer.updatedAt.toLocal().toString().substring(0, 16)}\n'
                                   '${offer.isAffiliateLink ? '제휴 추적 링크' : '일반 링크 · 수익 추적 안 됨'}',
                                   style: const TextStyle(fontSize: 10),
                                 ),
@@ -392,7 +392,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                                   title: Text(offer.title,
                                       maxLines: 2, overflow: TextOverflow.ellipsis),
                                   subtitle: Text(
-                                    '${offer.merchant} · 상품 ${won(offer.price)}\\n'
+                                    '${offer.merchant} · 상품 ${won(offer.price)}\n'
                                     '${offer.source} · ${offer.updatedAt.toLocal().toString().substring(0, 16)}',
                                     style: const TextStyle(fontSize: 10),
                                   ),
