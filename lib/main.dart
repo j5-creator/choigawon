@@ -275,23 +275,46 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                       child: ListTile(
                         title: Text(offer.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
-                          '${offer.merchant} · ${offer.source} · 갱신 ${offer.updatedAt.toLocal()}\n'
-                          '${won(offer.price)} + 배송 ${offer.shippingKnown ? won(offer.shipping!) : '확인 필요'}',
+                          '${offer.merchant} · ${offer.source} · 갱신 ${offer.updatedAt.toLocal()}\\n'
+                          '${won(offer.price)} + 배송 ${offer.shippingKnown ? won(offer.shipping!) : '확인 필요'}\\n'
+                          '${offer.isAffiliateLink ? '제휴 추적 링크 연결됨' : '일반 상품 링크 · 수수료 추적 안 됨'}',
+                          style: const TextStyle(fontSize: 11),
                         ),
                         isThreeLine: true,
-                        trailing: offer.totalPrice == null
-                            ? const Text('총액 미확인',
-                                style: TextStyle(fontSize: 11, color: Colors.orange))
-                            : Text(won(offer.totalPrice!),
-                                style: const TextStyle(fontWeight: FontWeight.w800)),
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: favorites.contains(offer.id) ? '관심상품 해제' : '관심상품 저장',
+                              onPressed: () => toggleFavorite(offer.id),
+                              icon: Icon(
+                                favorites.contains(offer.id) ? Icons.favorite : Icons.favorite_border,
+                                color: favorites.contains(offer.id) ? Colors.red : Colors.black45,
+                              ),
+                            ),
+                            if (offer.totalPrice != null)
+                              Text(won(offer.totalPrice!),
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))
+                            else
+                              const Text('총액 미확인',
+                                  style: TextStyle(fontSize: 10, color: Colors.orange)),
+                          ],
+                        ),
                         onTap: () async {
+                          final destination = offer.affiliateUrl ?? offer.productUrl;
                           final launched = await launchUrl(
-                            offer.productUrl,
+                            destination,
                             mode: LaunchMode.externalApplication,
                           );
                           if (!launched && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('상품 페이지를 열 수 없습니다.')),
+                            );
+                          } else if (launched && !offer.isAffiliateLink && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('일반 상품 링크로 열렸습니다. 제휴 수익은 추적되지 않습니다.')),
                             );
                           }
                         },
