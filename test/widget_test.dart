@@ -27,7 +27,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('최근 검색'), findsOneWidget);
-    expect(find.text('블루투스 이어폰'), findsOneWidget);
+    expect(find.text('블루투스 이어폰'), findsNWidgets(2));
+    expect(find.byType(ActionChip), findsOneWidget);
     expect(find.text('기록 삭제'), findsOneWidget);
 
     await tester.tap(find.text('기록 삭제'));
