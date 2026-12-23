@@ -303,6 +303,8 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   @override
   Widget build(BuildContext context) {
     final offersToShow = favoritesOnly ? favoriteOffers : liveOffers;
+    final isAdpickResults = !favoritesOnly &&
+        offersToShow.any((offer) => offer.source.contains('ADPICK'));
     final matchedLiveGroups = const ProductMatcher().groupExactMatches(offersToShow);
     final unmatchedLiveCount = offersToShow.length -
         matchedLiveGroups.fold<int>(0, (sum, group) => sum + group.offers.length);
@@ -315,11 +317,12 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             onPressed: openApiSettings,
             icon: const Icon(Icons.settings_outlined),
           ),
-          TextButton.icon(
-            onPressed: () => setState(() => favoritesOnly = !favoritesOnly),
-            icon: Icon(favoritesOnly ? Icons.favorite : Icons.favorite_border),
-            label: Text(favoritesOnly ? '전체 보기' : '관심상품'),
-          ),
+          if (!isAdpickResults)
+            TextButton.icon(
+              onPressed: () => setState(() => favoritesOnly = !favoritesOnly),
+              icon: Icon(favoritesOnly ? Icons.favorite : Icons.favorite_border),
+              label: Text(favoritesOnly ? '전체 보기' : '관심상품'),
+            ),
           const SizedBox(width: 8),
         ],
       ),
@@ -331,9 +334,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('살까 말까 고민될 땐,', style: TextStyle(color: Colors.black54)),
+                  const Text('여러 쇼핑몰 상품을 한 번에,', style: TextStyle(color: Colors.black54)),
                   const SizedBox(height: 4),
-                  const Text('진짜 최저가부터 확인하세요.',
+                  const Text('가격과 제휴 구매 링크를 확인하세요.',
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 16),
                   TextField(
@@ -403,7 +406,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             const Padding(
               padding: EdgeInsets.fromLTRB(18, 0, 18, 8),
               child: Text(
-                '이 앱은 쿠팡 파트너스 활동을 통해 일정액의 수수료를 제공받을 수 있습니다.',
+                '이 앱은 제휴 쇼핑몰 링크를 통한 구매 시 일정액의 수수료를 제공받을 수 있습니다.',
                 style: TextStyle(fontSize: 10, color: Colors.black54),
                 textAlign: TextAlign.center,
               ),
@@ -452,7 +455,46 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                       style: TextStyle(fontSize: 11, color: Colors.black54),
                     ),
                     const SizedBox(height: 8),
-                    if (matchedLiveGroups.isEmpty)
+                    if (isAdpickResults) ...offersToShow.map((offer) => Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(10),
+                        leading: offer.imageUrl == null
+                            ? const SizedBox(width: 56, height: 56,
+                                child: Icon(Icons.shopping_bag_outlined))
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  offer.imageUrl.toString(),
+                                  width: 56, height: 56, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const SizedBox(
+                                    width: 56, height: 56,
+                                    child: Icon(Icons.image_not_supported_outlined),
+                                  ),
+                                ),
+                              ),
+                        title: Text(offer.title, maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                          '${offer.merchant} · 참고 가격 ${won(offer.price)}\\n'
+                          '배송비·옵션 미확인 · 구매 페이지에서 최종 금액 확인\\n'
+                          '제휴 추적 링크',
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                        trailing: const Icon(Icons.open_in_new),
+                        onTap: () async {
+                          final destination = offer.affiliateUrl ?? offer.productUrl;
+                          final launched = await launchUrl(
+                            destination, mode: LaunchMode.externalApplication,
+                          );
+                          if (!launched && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('상품 페이지를 열 수 없습니다.')),
+                            );
+                          }
+                        },
+                      ),
+                    )),
+                    if (!isAdpickResults && matchedLiveGroups.isEmpty)
                       Card(
                         child: Padding(
                           padding: EdgeInsets.all(14),
@@ -461,7 +503,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                               : '정확한 모델번호를 확인할 수 있는 상품이 없습니다. 유사 상품을 임의로 묶지 않았습니다.'),
                         ),
                       ),
-                    ...matchedLiveGroups.map((group) {
+                    if (!isAdpickResults) ...matchedLiveGroups.map((group) {
                       final ranked = group.rankedOffers;
                       final unknownShipping = group.shippingUnknownOffers;
                       return Card(
@@ -640,7 +682,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                         ),
                       );
                     }),
-                    if (unmatchedLiveCount > 0)
+                    if (!isAdpickResults && unmatchedLiveCount > 0)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
