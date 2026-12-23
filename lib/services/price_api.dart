@@ -14,18 +14,20 @@ class PriceOffer {
     required this.productUrl,
     required this.source,
     required this.updatedAt,
+    required this.shippingKnown,
   });
 
   final String id;
   final String title;
   final String model;
   final int price;
-  final int shipping;
-  final int totalPrice;
+  final int? shipping;
+  final int? totalPrice;
   final String merchant;
   final Uri productUrl;
   final String source;
   final DateTime updatedAt;
+  final bool shippingKnown;
 
   factory PriceOffer.fromJson(Map<String, dynamic> json) {
     final productUrl = Uri.parse(json['productUrl'] as String);
@@ -33,10 +35,14 @@ class PriceOffer {
       throw const FormatException('상품 링크는 HTTPS여야 합니다.');
     }
     final price = json['price'] as int;
-    final shipping = json['shipping'] as int;
-    final total = json['totalPrice'] as int;
-    if (price < 0 || shipping < 0 || total != price + shipping) {
-      throw const FormatException('상품 가격 정보가 올바르지 않습니다.');
+    final shipping = json['shipping'] as int?;
+    final total = json['totalPrice'] as int?;
+    final shippingKnown = json['shippingKnown'] == true;
+    if (price < 0 ||
+        (shipping != null && shipping < 0) ||
+        (shippingKnown && (shipping == null || total != price + shipping)) ||
+        (!shippingKnown && (shipping != null || total != null))) {
+      throw const FormatException('상품 가격 또는 배송비 정보가 올바르지 않습니다.');
     }
     return PriceOffer(
       id: json['id'] as String,
@@ -49,6 +55,7 @@ class PriceOffer {
       productUrl: productUrl,
       source: (json['source'] as String?) ?? '',
       updatedAt: DateTime.parse(json['updatedAt'] as String),
+      shippingKnown: shippingKnown,
     );
   }
 }
@@ -64,9 +71,7 @@ class PriceSearchException implements Exception {
 class PriceApi {
   PriceApi({http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
-        _baseUrl = (baseUrl ??
-                const String.fromEnvironment('API_BASE_URL'))
-            .trim();
+        _baseUrl = (baseUrl ?? const String.fromEnvironment('API_BASE_URL')).trim();
 
   final http.Client _client;
   final String _baseUrl;
@@ -107,7 +112,11 @@ class PriceApi {
     final offers = rawItems
         .map((item) => PriceOffer.fromJson(item as Map<String, dynamic>))
         .toList()
-      ..sort((a, b) => a.totalPrice.compareTo(b.totalPrice));
+      ..sort((a, b) {
+        if (a.totalPrice == null) return b.totalPrice == null ? 0 : 1;
+        if (b.totalPrice == null) return -1;
+        return a.totalPrice!.compareTo(b.totalPrice!);
+      });
     return offers;
   }
 
