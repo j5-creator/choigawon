@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -150,9 +151,16 @@ class PriceApi {
     final uri = Uri.parse(_baseUrl).resolve('/v1/search').replace(
       queryParameters: {'q': query.trim()},
     );
-    final response = await _client
-        .get(uri, headers: {'accept': 'application/json'})
-        .timeout(const Duration(seconds: 10));
+    late final http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: {'accept': 'application/json'})
+          .timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      throw const PriceSearchException('가격 조회 시간이 초과됐습니다. 잠시 후 다시 시도해주세요.');
+    } on http.ClientException {
+      throw const PriceSearchException('가격 서버에 연결할 수 없습니다. 네트워크 상태를 확인해주세요.');
+    }
 
     Map<String, dynamic> body;
     try {
