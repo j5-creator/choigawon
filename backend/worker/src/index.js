@@ -87,7 +87,7 @@ function normalizeCoupangProduct(item) {
   try {
     productUrl = new URL(item.productUrl);
     if (productUrl.protocol !== "https:" ||
-        !/(^|\\.)coupang\\.com$/i.test(productUrl.hostname)) return null;
+        !/(^|\.)coupang\.com$/i.test(productUrl.hostname)) return null;
   } catch {
     return null;
   }
@@ -159,7 +159,7 @@ async function createAffiliateLinks(items, env) {
     try {
       const shortUrl = new URL(link.shortenUrl);
       if (shortUrl.protocol !== "https:" ||
-          !/(^|\\.)link\\.coupang\\.com$/i.test(shortUrl.hostname)) continue;
+          !/(^|\.)link\.coupang\.com$/i.test(shortUrl.hostname)) continue;
       if (typeof link.originalUrl === "string") {
         linksByOriginal.set(link.originalUrl, shortUrl.toString());
       }
@@ -174,7 +174,7 @@ async function createAffiliateLinks(items, env) {
         try {
           const value = new URL(entry.shortenUrl);
           return value.protocol === "https:" &&
-            /(^|\\.)link\\.coupang\\.com$/i.test(value.hostname)
+            /(^|\.)link\.coupang\.com$/i.test(value.hostname)
             ? value.toString() : null;
         } catch {
           return null;
