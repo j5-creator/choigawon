@@ -8,31 +8,28 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('API 없이 여러 쇼핑몰 검색 화면을 표시한다', (tester) async {
+  testWidgets('단일 통합검색 화면과 제휴 링크를 표시한다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
 
     expect(find.text('최저가ON'), findsOneWidget);
-    expect(find.text('상품명 또는 모델명 입력'), findsOneWidget);
-    expect(find.text('쇼핑몰별 검색'), findsOneWidget);
-    expect(find.text('쿠팡'), findsOneWidget);
-    expect(find.text('네이버쇼핑'), findsOneWidget);
-    expect(find.text('11번가'), findsOneWidget);
-    expect(find.text('G마켓'), findsOneWidget);
-    expect(find.text('옥션'), findsOneWidget);
-    expect(find.text('SSG.COM'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    expect(find.text('어떤 상품을 찾으세요?'), findsOneWidget);
+    expect(find.text('통합검색'), findsOneWidget);
+    expect(find.text('쇼핑몰별 검색'), findsNothing);
+    expect(find.text('쿠팡'), findsNothing);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -1000));
     await tester.pumpAndSettle();
     expect(find.text('내 쿠팡 제휴 링크'), findsOneWidget);
     expect(find.text('등록한 쿠팡 제휴 링크 열기'), findsOneWidget);
   });
 
-  testWidgets('검색어 2자 미만이면 쇼핑몰을 열지 않는다', (tester) async {
+  testWidgets('검색어 2자 미만이면 통합검색을 실행하지 않는다', (tester) async {
     await tester.pumpWidget(const ChoiGaWonApp());
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(EditableText), 'a');
-    await tester.tap(find.text('쿠팡'));
+    await tester.tap(find.text('통합검색'));
     await tester.pumpAndSettle();
 
     expect(find.text('상품명이나 모델명을 2자 이상 입력해주세요.'), findsOneWidget);
@@ -43,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(EditableText), '블루투스 이어폰');
-    await tester.tap(find.text('쿠팡'));
+    await tester.tap(find.text('통합검색'));
     await tester.pumpAndSettle();
 
     expect(find.text('최근 검색어'), findsOneWidget);
@@ -67,6 +64,6 @@ void main() {
     await tester.tap(clearButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('상품명 또는 모델명 입력'), findsOneWidget);
+    expect(find.text('어떤 상품을 찾으세요?'), findsOneWidget);
   });
 }
