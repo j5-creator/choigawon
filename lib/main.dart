@@ -27,80 +27,6 @@ class ChoiGaWonApp extends StatelessWidget {
       );
 }
 
-class Shop {
-  const Shop({
-    required this.name,
-    required this.description,
-    required this.icon,
-    required this.host,
-    required this.path,
-    this.queryKey = 'q',
-  });
-
-  final String name;
-  final String description;
-  final IconData icon;
-  final String host;
-  final String path;
-  final String queryKey;
-
-  Uri searchUri(String query) => Uri.https(
-        host,
-        path,
-        {queryKey: query},
-      );
-}
-
-const shops = <Shop>[
-  Shop(
-    name: '쿠팡',
-    description: '쿠팡 상품 검색',
-    icon: Icons.local_shipping_outlined,
-    host: 'www.coupang.com',
-    path: '/np/search',
-  ),
-  Shop(
-    name: '네이버쇼핑',
-    description: '가격비교·쇼핑 검색',
-    icon: Icons.shopping_bag_outlined,
-    host: 'search.shopping.naver.com',
-    path: '/search/all',
-    queryKey: 'query',
-  ),
-  Shop(
-    name: '11번가',
-    description: '11번가 상품 검색',
-    icon: Icons.storefront_outlined,
-    host: 'search.11st.co.kr',
-    path: '/Search.tmall',
-    queryKey: 'kwd',
-  ),
-  Shop(
-    name: 'G마켓',
-    description: 'G마켓 상품 검색',
-    icon: Icons.shopping_cart_outlined,
-    host: 'browse.gmarket.co.kr',
-    path: '/search',
-    queryKey: 'keyword',
-  ),
-  Shop(
-    name: '옥션',
-    description: '옥션 상품 검색',
-    icon: Icons.sell_outlined,
-    host: 'browse.auction.co.kr',
-    path: '/search',
-    queryKey: 'keyword',
-  ),
-  Shop(
-    name: 'SSG.COM',
-    description: 'SSG 상품 검색',
-    icon: Icons.shopping_basket_outlined,
-    host: 'www.ssg.com',
-    path: '/search.ssg',
-    queryKey: 'query',
-  ),
-];
-
 class PriceSearchPage extends StatefulWidget {
   const PriceSearchPage({super.key});
 
@@ -111,6 +37,7 @@ class PriceSearchPage extends StatefulWidget {
 class _PriceSearchPageState extends State<PriceSearchPage> {
   static const String coupangAffiliateUrl =
       'https://link.coupang.com/a/jI7Oxgkr12';
+  static const String recentSearchKey = 'recent_searches';
 
   final search = TextEditingController();
   List<String> recentSearches = [];
@@ -126,7 +53,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      recentSearches = prefs.getStringList('recent_searches') ?? [];
+      recentSearches = prefs.getStringList(recentSearchKey) ?? [];
     });
   }
 
@@ -141,16 +68,16 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     ].take(7).toList();
     setState(() => recentSearches = next);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('recent_searches', next);
+    await prefs.setStringList(recentSearchKey, next);
   }
 
   Future<void> clearRecentSearches() async {
     setState(() => recentSearches = []);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('recent_searches');
+    await prefs.remove(recentSearchKey);
   }
 
-  Future<void> openShop(Shop shop) async {
+  Future<void> openIntegratedSearch() async {
     final query = search.text.trim();
     if (query.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -159,9 +86,16 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       return;
     }
     if (opening) return;
+
     setState(() => opening = true);
     await rememberSearch(query);
-    final uri = shop.searchUri(query);
+    // 네이버쇼핑 통합 상품 검색: 여러 판매처의 상품을 한 화면에서 확인.
+    final uri = Uri.https(
+      'search.shopping.naver.com',
+      '/search/all',
+      {'query': query},
+    );
+
     try {
       final opened = await launchUrl(
         uri,
@@ -169,13 +103,13 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
       );
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('쇼핑몰 검색 페이지를 열 수 없습니다.')),
+          const SnackBar(content: Text('네이버쇼핑 통합검색을 열 수 없습니다.')),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('쇼핑몰 검색 페이지를 열 수 없습니다.')),
+          const SnackBar(content: Text('네이버쇼핑 통합검색을 열 수 없습니다.')),
         );
       }
     } finally {
@@ -184,10 +118,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
   }
 
   Future<void> openMyCoupangLink() async {
-    final uri = Uri.parse(coupangAffiliateUrl);
     try {
       final opened = await launchUrl(
-        uri,
+        Uri.parse(coupangAffiliateUrl),
         mode: LaunchMode.externalApplication,
       );
       if (!opened && mounted) {
@@ -243,7 +176,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '검색 한 번으로 쇼핑몰 이동',
+                    '검색 한 번으로 가격 비교',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 21,
@@ -252,7 +185,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                   ),
                   SizedBox(height: 7),
                   Text(
-                    '같은 상품을 여러 쇼핑몰에서 직접 확인하고\n가격과 배송비를 비교해보세요.',
+                    '상품명이나 모델명을 입력하면\n여러 판매처의 상품을 통합해서 확인할 수 있어요.',
                     style: TextStyle(
                       color: Colors.white,
                       height: 1.45,
@@ -267,11 +200,9 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
               controller: search,
               textInputAction: TextInputAction.search,
               onChanged: (_) => setState(() {}),
-              onSubmitted: (_) {
-                if (search.text.trim().length >= 2) openShop(shops.first);
-              },
+              onSubmitted: (_) => openIntegratedSearch(),
               decoration: InputDecoration(
-                hintText: '상품명 또는 모델명 입력',
+                hintText: '어떤 상품을 찾으세요?',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: search.text.isEmpty
                     ? null
@@ -290,8 +221,35 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 54,
+              child: FilledButton.icon(
+                onPressed: opening ? null : openIntegratedSearch,
+                icon: opening
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.search),
+                label: const Text(
+                  '통합검색',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF2457E6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
             if (recentSearches.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
               Row(
                 children: [
                   const Text(
@@ -319,84 +277,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
               ),
             ],
             const SizedBox(height: 22),
-            const Text(
-              '쇼핑몰별 검색',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 5),
-            const Text(
-              '원하는 쇼핑몰을 누르면 입력한 상품명으로 검색합니다.',
-              style: TextStyle(color: Colors.black54, fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: shops.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.85,
-              ),
-              itemBuilder: (context, index) {
-                final shop = shops[index];
-                return Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
-                    onTap: opening ? null : () => openShop(shop),
-                    child: Padding(
-                      padding: const EdgeInsets.all(13),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF3FF),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(shop.icon, color: const Color(0xFF2457E6)),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  shop.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  shop.description,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.black54,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.open_in_new, size: 15),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 20),
             Card(
               color: Colors.white,
               elevation: 0,
@@ -445,7 +325,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
               child: Text(
-                '안내: 이 버전은 외부 API 없이 쇼핑몰 검색 페이지를 여는 방식입니다. 앱 안에서 실시간 가격을 수집하거나 자동 최저가 순위를 계산하지 않습니다. 제휴 수수료는 각 제휴 링크를 통해 구매한 경우에만 해당 제휴사의 정책에 따라 발생합니다.',
+                '안내: 통합검색은 네이버쇼핑 검색 페이지에서 여러 판매처의 상품을 확인하는 방식입니다. 앱 자체가 실시간 가격 데이터를 수집하거나 모든 쇼핑몰의 가격을 직접 비교·정렬하지는 않습니다. 검색 결과의 가격순 정렬 기능을 이용해 주세요. 제휴 수수료는 쿠팡 제휴 링크를 통해 구매한 경우에만 해당 정책에 따라 발생합니다.',
                 style: TextStyle(
                   fontSize: 10,
                   color: Colors.black54,
