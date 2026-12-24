@@ -20,6 +20,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('내 쿠팡 제휴 링크'), findsOneWidget);
     expect(find.text('등록한 쿠팡 제휴 링크 열기'), findsOneWidget);
+    expect(find.textContaining('일정액의 수수료를 제공받을 수 있습니다.'), findsOneWidget);
   });
 
   testWidgets('검색어 2자 미만이면 통합검색을 실행하지 않는다', (tester) async {
