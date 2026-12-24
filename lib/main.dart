@@ -58,7 +58,7 @@ class _ShoppingSearchWebViewPageState
             if (mounted) setState(() => hasError = false);
           },
           onWebResourceError: (error) {
-            if (error.isForMainFrame && mounted) {
+            if (error.isForMainFrame == true && mounted) {
               setState(() => hasError = true);
             }
           },
