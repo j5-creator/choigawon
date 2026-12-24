@@ -241,6 +241,17 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
         centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: '가격 비교',
+            icon: const Icon(Icons.price_change_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PriceComparisonPage(),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
