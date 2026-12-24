@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,7 +90,6 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
 
     setState(() => opening = true);
     await rememberSearch(query);
-    // 네이버쇼핑 통합 상품 검색: 여러 판매처의 상품을 한 화면에서 확인.
     final uri = Uri.https(
       'search.shopping.naver.com',
       '/search/all',
@@ -97,21 +97,12 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
     );
 
     try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ShoppingSearchWebViewPage(initialUri: uri),
+        ),
       );
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('네이버쇼핑 통합검색을 열 수 없습니다.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('네이버쇼핑 통합검색을 열 수 없습니다.')),
-        );
-      }
     } finally {
       if (mounted) setState(() => opening = false);
     }
