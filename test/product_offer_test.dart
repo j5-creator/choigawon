@@ -6,7 +6,7 @@ void main() {
 
   group('ProductOffer', () {
     test('includes shipping fee in comparable total price', () {
-      const offer = ProductOffer(
+      final offer = ProductOffer(
         id: 'a',
         productName: '테스트 상품',
         mallName: '판매처 A',
