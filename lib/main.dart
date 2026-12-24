@@ -309,6 +309,25 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7E8),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFFE2B3)),
+                      ),
+                      child: const Text(
+                        '파트너스 활동 안내: 이 링크를 통해 구매하면 이에 따른 일정액의 수수료를 제공받을 수 있습니다.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF704600),
+                          height: 1.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
