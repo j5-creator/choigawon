@@ -28,6 +28,98 @@ class ChoiGaWonApp extends StatelessWidget {
       );
 }
 
+class ShoppingSearchWebViewPage extends StatefulWidget {
+  const ShoppingSearchWebViewPage({super.key, required this.initialUri});
+
+  final Uri initialUri;
+
+  @override
+  State<ShoppingSearchWebViewPage> createState() =>
+      _ShoppingSearchWebViewPageState();
+}
+
+class _ShoppingSearchWebViewPageState
+    extends State<ShoppingSearchWebViewPage> {
+  late final WebViewController controller;
+  int progress = 0;
+  bool hasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onProgress: (value) {
+            if (mounted) setState(() => progress = value);
+          },
+          onPageStarted: (_) {
+            if (mounted) setState(() => hasError = false);
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame && mounted) {
+              setState(() => hasError = true);
+            }
+          },
+        ),
+      )
+      ..loadRequest(widget.initialUri);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('상품 검색 결과'),
+        actions: [
+          IconButton(
+            tooltip: '새로고침',
+            onPressed: () {
+              setState(() => hasError = false);
+              controller.reload();
+            },
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        bottom: progress < 100
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(3),
+                child: LinearProgressIndicator(value: progress / 100),
+              )
+            : null,
+      ),
+      body: hasError
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.wifi_off, size: 42),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '검색 결과를 불러오지 못했습니다.\n인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () {
+                        setState(() => hasError = false);
+                        controller.reload();
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('다시 시도'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : WebViewWidget(controller: controller),
+    );
+  }
+}
+
 class PriceSearchPage extends StatefulWidget {
   const PriceSearchPage({super.key});
 
