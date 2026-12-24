@@ -1,0 +1,206 @@
+import 'package:flutter/material.dart';
+
+import 'product_offer.dart';
+
+/// Price comparison UI. Offers must be supplied by an approved, live data source.
+/// The page deliberately starts empty rather than showing fabricated prices.
+class PriceComparisonPage extends StatefulWidget {
+  const PriceComparisonPage({
+    super.key,
+    this.offers = const <ProductOffer>[],
+    this.searchQuery = '',
+  });
+
+  final List<ProductOffer> offers;
+  final String searchQuery;
+
+  @override
+  State<PriceComparisonPage> createState() => _PriceComparisonPageState();
+}
+
+class _PriceComparisonPageState extends State<PriceComparisonPage> {
+  OfferSortOrder sortOrder = OfferSortOrder.lowestTotalPrice;
+
+  List<ProductOffer> get sortedOffers => sortOffers(widget.offers, sortOrder);
+
+  String get sortLabel => switch (sortOrder) {
+        OfferSortOrder.lowestTotalPrice => '배송비 포함 최저가',
+        OfferSortOrder.lowestItemPrice => '상품 가격순',
+        OfferSortOrder.newest => '최신 등록순',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final offers = sortedOffers;
+    return Scaffold(
+      appBar: AppBar(title: const Text('가격 비교')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (widget.searchQuery.isNotEmpty) ...[
+            Text(
+              '"${widget.searchQuery}" 검색 결과',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              const Text('정렬 기준', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Spacer(),
+              DropdownButton<OfferSortOrder>(
+                value: sortOrder,
+                items: const [
+                  DropdownMenuItem(
+                    value: OfferSortOrder.lowestTotalPrice,
+                    child: Text('배송비 포함 최저가'),
+                  ),
+                  DropdownMenuItem(
+                    value: OfferSortOrder.lowestItemPrice,
+                    child: Text('상품 가격순'),
+                  ),
+                  DropdownMenuItem(
+                    value: OfferSortOrder.newest,
+                    child: Text('최신 등록순'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => sortOrder = value);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (offers.isEmpty)
+            _EmptyComparisonState(sortLabel: sortLabel)
+          else ...[
+            Text(
+              '확인된 판매처 ${offers.length}곳',
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            for (final offer in offers) _OfferCard(offer: offer),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyComparisonState extends StatelessWidget {
+  const _EmptyComparisonState({required this.sortLabel});
+
+  final String sortLabel;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE5E9F2)),
+        ),
+        child: const Column(
+          children: [
+            Icon(Icons.price_check, size: 46, color: Color(0xFF2457E6)),
+            SizedBox(height: 12),
+            Text(
+              '실시간 가격 데이터 연결 준비 중',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+            ),
+            SizedBox(height: 8),
+            Text(
+              '현재는 승인된 상품 데이터 API가 연결되지 않아 가격을 표시하지 않습니다. 데이터 제공처의 이용 조건과 제휴 승인을 확인한 뒤 실제 상품 가격과 배송비를 불러올 예정입니다.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, height: 1.55),
+            ),
+            SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(Icons.verified_user_outlined, size: 17, color: Colors.green),
+                SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    '가짜 가격이나 확인되지 않은 최저가는 표시하지 않습니다.',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+}
+
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({required this.offer});
+
+  final ProductOffer offer;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        color: Colors.white,
+        elevation: 0,
+        margin: const EdgeInsets.only(bottom: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFFE5E9F2)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (offer.imageUrl != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Image.network(
+                    offer.imageUrl.toString(),
+                    width: 76,
+                    height: 76,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      width: 76,
+                      height: 76,
+                      child: Icon(Icons.image_not_supported_outlined),
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(
+                  width: 76,
+                  height: 76,
+                  child: Icon(Icons.shopping_bag_outlined, size: 34),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(offer.productName,
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 5),
+                    Text(offer.mallName,
+                        style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                    const SizedBox(height: 7),
+                    Text(
+                      '${offer.totalPrice.toString()}원',
+                      style: const TextStyle(
+                        color: Color(0xFF2457E6),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      '상품 ${offer.price}원 + 배송비 ${offer.shippingFee}원',
+                      style: const TextStyle(color: Colors.black54, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
