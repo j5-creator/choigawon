@@ -162,85 +162,95 @@ class _OfferCard extends StatelessWidget {
   final ProductOffer offer;
   final VoidCallback onOpen;
 
+  String _won(int value) => '${value.toString()}원';
+
   @override
-  Widget build(BuildContext context) => Card(
-        color: Colors.white,
-        elevation: 0,
-        margin: const EdgeInsets.only(bottom: 10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFFE5E9F2)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (offer.imageUrl != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(9),
-                  child: Image.network(
-                    offer.imageUrl.toString(),
-                    width: 76,
-                    height: 76,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox(
-                      width: 76,
-                      height: 76,
-                      child: Icon(Icons.image_not_supported_outlined),
-                    ),
-                  ),
-                )
-              else
-                const SizedBox(
+  Widget build(BuildContext context) {
+    final totalPrice = offer.totalPrice;
+    final shippingLabel =
+        offer.shippingFee == null ? '배송비 확인 필요' : '배송비 ${_won(offer.shippingFee!)}';
+
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE5E9F2)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (offer.imageUrl != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.network(
+                  offer.imageUrl.toString(),
                   width: 76,
                   height: 76,
-                  child: Icon(Icons.shopping_bag_outlined, size: 34),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: Icon(Icons.image_not_supported_outlined),
+                  ),
                 ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(offer.productName,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 5),
-                    Text(offer.mallName,
-                        style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                    const SizedBox(height: 7),
-                    Text(
-                      '${offer.totalPrice.toString()}원',
-                      style: const TextStyle(
-                        color: Color(0xFF2457E6),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      '상품 ${offer.price}원 + 배송비 ${offer.shippingFee}원',
-                      style: const TextStyle(color: Colors.black54, fontSize: 11),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: onOpen,
-                        icon: const Icon(Icons.open_in_new, size: 16),
-                        label: Text(offer.affiliateUrl == null
-                            ? '판매처에서 보기'
-                            : '제휴 링크로 구매하기'),
-                      ),
-                    ),
-                    if (offer.affiliateUrl != null)
-                      const Text(
-                        '제휴 링크를 통한 구매 시 수수료를 받을 수 있습니다.',
-                        style: TextStyle(color: Colors.black54, fontSize: 10),
-                      ),
-                  ],
-                ),
+              )
+            else
+              const SizedBox(
+                width: 76,
+                height: 76,
+                child: Icon(Icons.shopping_bag_outlined, size: 34),
               ),
-            ],
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(offer.productName,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  Text(offer.mallName,
+                      style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  const SizedBox(height: 7),
+                  Text(
+                    totalPrice == null ? '총액 계산 불가' : _won(totalPrice),
+                    style: TextStyle(
+                      color: totalPrice == null
+                          ? Colors.black54
+                          : const Color(0xFF2457E6),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    '상품 ${_won(offer.price)} · $shippingLabel',
+                    style: const TextStyle(color: Colors.black54, fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: onOpen,
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: Text(offer.affiliateUrl == null
+                          ? '판매처에서 보기'
+                          : '제휴 링크로 구매하기'),
+                    ),
+                  ),
+                  if (offer.affiliateUrl != null)
+                    const Text(
+                      '제휴 링크를 통한 구매 시 수수료를 받을 수 있습니다.',
+                      style: TextStyle(color: Colors.black54, fontSize: 10),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
