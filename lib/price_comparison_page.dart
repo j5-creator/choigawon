@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'product_offer.dart';
 
@@ -28,6 +29,27 @@ class _PriceComparisonPageState extends State<PriceComparisonPage> {
         OfferSortOrder.lowestItemPrice => '상품 가격순',
         OfferSortOrder.newest => '최신 등록순',
       };
+
+  Future<void> openOffer(ProductOffer offer) async {
+    final destination = offer.affiliateUrl ?? offer.productUrl;
+    try {
+      final opened = await launchUrl(
+        destination,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('판매처 링크를 열 수 없습니다.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('판매처 링크를 열 수 없습니다.')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +101,8 @@ class _PriceComparisonPageState extends State<PriceComparisonPage> {
               style: const TextStyle(color: Colors.black54, fontSize: 12),
             ),
             const SizedBox(height: 10),
-            for (final offer in offers) _OfferCard(offer: offer),
+            for (final offer in offers)
+              _OfferCard(offer: offer, onOpen: () => openOffer(offer)),
           ],
         ],
       ),
@@ -134,9 +157,10 @@ class _EmptyComparisonState extends StatelessWidget {
 }
 
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer});
+  const _OfferCard({required this.offer, required this.onOpen});
 
   final ProductOffer offer;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -196,6 +220,22 @@ class _OfferCard extends StatelessWidget {
                       '상품 ${offer.price}원 + 배송비 ${offer.shippingFee}원',
                       style: const TextStyle(color: Colors.black54, fontSize: 11),
                     ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: onOpen,
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: Text(offer.affiliateUrl == null
+                            ? '판매처에서 보기'
+                            : '제휴 링크로 구매하기'),
+                      ),
+                    ),
+                    if (offer.affiliateUrl != null)
+                      const Text(
+                        '제휴 링크를 통한 구매 시 수수료를 받을 수 있습니다.',
+                        style: TextStyle(color: Colors.black54, fontSize: 10),
+                      ),
                   ],
                 ),
               ),
