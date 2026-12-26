@@ -1,0 +1,87 @@
+name: Project validation
+
+on:
+  push:
+    branches:
+      - main
+      - feature/choigawon-app-foundation
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: choigawon-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  # Do not cancel a long Android release build whenever a new commit lands.
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install Flutter dependencies
+        run: flutter pub get
+      - name: Analyze Flutter
+        run: flutter analyze --no-fatal-infos
+      - name: Run Flutter tests
+        run: flutter test
+
+  build-android:
+    needs: [validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+      - name: Generate Android platform scaffolding
+        run: flutter create --platforms=android --org=kr.co --project-name=choigawon .
+      - name: Build release APK
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            set +e
+            timeout 18m flutter build apk --release --verbose 2>&1 | tee build.log
+            build_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$build_status" -eq 0 ]; then
+              exit 0
+            fi
+            if grep -Eq 'status code 429|Too Many Requests' build.log && [ "$attempt" -lt 4 ]; then
+              echo "Maven Central rate limit detected; retrying build (attempt $((attempt + 1))/4)."
+              sleep $((attempt * 20))
+            else
+              exit "$build_status"
+            fi
+          done
+      - name: Upload Android build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: choigawon-android-build-diagnostics
+          path: build.log
+          if-no-files-found: ignore
+      - name: Upload APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: choigawon-android-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
