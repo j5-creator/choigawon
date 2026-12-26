@@ -247,7 +247,7 @@ class _PriceSearchPageState extends State<PriceSearchPage> {
             icon: const Icon(Icons.price_change_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const PriceComparisonPage(),
+                builder: (_) => PriceComparisonPage(searchQuery: search.text.trim()),
               ),
             ),
           ),
