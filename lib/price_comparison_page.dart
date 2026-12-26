@@ -97,7 +97,7 @@ class _PriceComparisonPageState extends State<PriceComparisonPage> {
             _EmptyComparisonState(sortLabel: sortLabel)
           else ...[
             Text(
-              '확인된 판매처 ${offers.length}곳',
+              '확인된 판매처 ${offers.map((offer) => offer.mallName).toSet().length}곳',
               style: const TextStyle(color: Colors.black54, fontSize: 12),
             ),
             const SizedBox(height: 10),
@@ -162,7 +162,17 @@ class _OfferCard extends StatelessWidget {
   final ProductOffer offer;
   final VoidCallback onOpen;
 
-  String _won(int value) => '${value.toString()}원';
+  String _won(int value) {
+    final digits = value.toString();
+    final formatted = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
+        formatted.write(',');
+      }
+      formatted.write(digits[i]);
+    }
+    return '${formatted.toString()}원';
+  }
 
   @override
   Widget build(BuildContext context) {
