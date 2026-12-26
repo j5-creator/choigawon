@@ -44,7 +44,7 @@ void main() {
 
     expect(find.text('확인된 판매처 1곳'), findsOneWidget);
     expect(find.text('12,500원'), findsNothing);
-    expect(find.text('12500원'), findsOneWidget);
+    expect(find.text('12,500원'), findsOneWidget);
     expect(find.text('제휴 링크로 구매하기'), findsOneWidget);
     expect(find.textContaining('수수료를 받을 수 있습니다'), findsOneWidget);
   });
